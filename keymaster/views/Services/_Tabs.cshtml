@@ -1,0 +1,4 @@
+@model keymaster.ViewModels.Services.ServiceHeaderViewModel
+<km-tabs label="Servicens faner">
+    <a class="tab" asp-action="Details" asp-route-id="@Model.Id" km-active="@(ViewContext.RouteData.Values["action"]?.ToString() == "Details")">Overblik</a>
+</km-tabs>

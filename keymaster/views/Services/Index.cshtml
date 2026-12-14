@@ -1,0 +1,138 @@
+@model keymaster.ViewModels.Services.IndexServicesViewModel
+@{
+    ViewData["Title"] = "Services";
+}
+<km-page-header title="Services" description="De registrerede services med KeyController, REST og MCP.">
+    @if (Model.CanManage)
+    {
+        <a class="btn primary" asp-action="Register"><km-icon name="plus" />Registrér service</a>
+    }
+</km-page-header>
+
+<section class="card">
+    @if (!Model.HasAnyAccess)
+    {
+        <km-state kind="denied" title="Du har ikke adgang til nogen services endnu" icon="lock">
+            En administrator giver adgang til miljøer eller enkelte services på siden Brugere.
+        </km-state>
+    }
+    else
+    {
+        <km-filter-bar label="Filtrér services" class="labeled">
+            <div class="toolbar-field">
+                <label for="services-q">Søg</label>
+                <input type="search" id="services-q" name="q" value="@Model.Q" placeholder="Navn, beskrivelse eller URL" />
+            </div>
+            <div class="toolbar-field">
+                <label for="services-environment">Miljø</label>
+                <select id="services-environment" name="environment">
+                    <option value="">Alle</option>
+                    @foreach (var option in Model.EnvironmentOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-field">
+                <label for="services-group">Gruppe</label>
+                <select id="services-group" name="group">
+                    <option value="">Alle</option>
+                    @foreach (var option in Model.GroupOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-field">
+                <label for="services-status">Status</label>
+                <select id="services-status" name="status">
+                    <option value="">Alle undtagen arkiverede</option>
+                    @foreach (var option in Model.StatusOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-field">
+                <label for="services-owner">Ansvarlig</label>
+                <select id="services-owner" name="owner">
+                    <option value="">Alle</option>
+                    @foreach (var option in Model.OwnerOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-actions">
+                <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+                @if (Model.HasFilter)
+                {
+                    <a class="btn" asp-action="Index">Nulstil</a>
+                }
+            </div>
+        </km-filter-bar>
+
+        @if (Model.Items.Count == 0)
+        {
+            @if (Model.HasFilter)
+            {
+                <km-state kind="empty" title="Ingen services passer til filteret" icon="search" />
+            }
+            else
+            {
+                <km-state kind="empty" title="Ingen services endnu" icon="server">
+                    @(Model.CanManage ? "Registrér den første service med knappen Registrér service." : "Der er ingen services i de miljøer, du har adgang til.")
+                </km-state>
+            }
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Services</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Service</th>
+                            <th scope="col">Miljø</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">KeyController</th>
+                            <th scope="col">REST API</th>
+                            <th scope="col">MCP</th>
+                            <th scope="col">Ansvarlig</th>
+                            <th scope="col" class="actions"><span class="visually-hidden">Åbn</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var service in Model.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <a class="strong" asp-action="Details" asp-route-id="@service.Id">@service.Name</a>
+                                    @if (!string.IsNullOrWhiteSpace(service.Description))
+                                    {
+                                        <small class="muted">@service.Description</small>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(service.Group))
+                                    {
+                                        <small class="muted">Gruppe: @service.Group</small>
+                                    }
+                                </td>
+                                <td><span class="tag">@service.EnvironmentText</span></td>
+                                <td><km-badge tone="@service.StatusTone">@service.StatusText</km-badge></td>
+                                <td><km-badge tone="gray">Ukendt</km-badge></td>
+                                <td><km-badge tone="gray">@(service.HasRest ? "Ukendt" : "Ikke konfigureret")</km-badge></td>
+                                <td><km-badge tone="gray">@(service.HasMcp ? "Ukendt" : "Ikke konfigureret")</km-badge></td>
+                                <td>@(service.OwnerName ?? "–")</td>
+                                <td class="actions">
+                                    <a class="btn small" asp-action="Details" asp-route-id="@service.Id">Åbn<span class="visually-hidden"> @service.Name</span></a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+        }
+    }
+</section>
+<p class="footnote">Status for KeyController, REST og MCP vises som Ukendt, indtil overvågningen er sat op.</p>

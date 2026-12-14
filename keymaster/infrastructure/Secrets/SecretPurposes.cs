@@ -5,4 +5,10 @@ public static class SecretPurposes
 {
     /// <summary>En brugers TOTP-hemmelighed til totrinsbekræftelse (base32).</summary>
     public const string UserTotp = "user.totp";
+
+    /// <summary>En services Master Key til KeyController (ServiceCredential med formålet Master).</summary>
+    public const string ServiceMasterKey = "service.master-key";
+
+    /// <summary>En services valgfri overvågningsnøgle til REST- og MCP-checks (ServiceCredential med formålet Monitor).</summary>
+    public const string ServiceMonitorKey = "service.monitor-key";
 }

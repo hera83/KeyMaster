@@ -10,6 +10,10 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Secret> Secrets => Set<Secret>();
     public DbSet<AllowedDestination> AllowedDestinations => Set<AllowedDestination>();
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<ServiceEndpoint> ServiceEndpoints => Set<ServiceEndpoint>();
+    public DbSet<ServiceCredential> ServiceCredentials => Set<ServiceCredential>();
+    public DbSet<UserServiceScope> UserServiceScopes => Set<UserServiceScope>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

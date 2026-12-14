@@ -187,10 +187,54 @@
         });
     }
 
+    // Knappen "Udfyld URL'er ud fra projekttypen" på Registrér og Redigér service. Uden JavaScript sender knappen
+    // formularen, og serveren udfylder felterne. Med JavaScript udfyldes de her, så de nøgler, der er skrevet, bliver stående.
+    function initUrlTemplates() {
+        document.querySelectorAll("[data-fill-urls]").forEach(function (button) {
+            var form = button.form;
+            var status = form ? form.querySelector("[data-fill-status]") : null;
+            var templates;
+            try {
+                templates = JSON.parse(button.getAttribute("data-url-templates") || "{}");
+            } catch (e) {
+                return;
+            }
+
+            button.addEventListener("click", function (event) {
+                var type = form.elements.namedItem("ProjectType");
+                var baseUrl = form.elements.namedItem("BaseUrl");
+                var paths = type ? templates[type.value] : null;
+                var root = baseUrl ? baseUrl.value.trim().replace(/\/+$/, "") : "";
+                if (!paths || !/^https?:\/\/[^\s\/]+/i.test(root)) {
+                    // Serveren forklarer, hvad der mangler.
+                    return;
+                }
+
+                event.preventDefault();
+                var fields = {
+                    KeyControllerUrl: paths.keyController,
+                    RestUrl: paths.rest,
+                    McpUrl: paths.mcp,
+                    OpenApiUrl: paths.openApi
+                };
+                Object.keys(fields).forEach(function (name) {
+                    var input = form.elements.namedItem(name);
+                    if (input) {
+                        input.value = fields[name] ? root + fields[name] : "";
+                    }
+                });
+                if (status) {
+                    status.textContent = "URL'erne er udfyldt. Kontrollér dem, og ret dem, hvis servicen bruger andre ruter.";
+                }
+            });
+        });
+    }
+
     ready(function () {
         initNavigation();
         initCopyButtons();
         initDialogs();
         initMenus();
+        initUrlTemplates();
     });
 })();

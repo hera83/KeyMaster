@@ -1,0 +1,329 @@
+using keymaster.Data;
+using keymaster.Data.Models;
+using keymaster.Repositories.Services.Dtos;
+using keymaster.Repositories.Services.Interfaces;
+using keymaster.Repositories.Services.Mappers;
+using Microsoft.EntityFrameworkCore;
+
+namespace keymaster.Repositories.Services;
+
+public class ServiceRepository(KeyMasterDbContext dbContext, TimeProvider timeProvider) : IServiceRepository
+{
+    public const int MaxPageSize = 200;
+
+    public async Task<ServiceSearchResultDto> SearchAsync(SearchServicesDto search, CancellationToken cancellationToken = default)
+    {
+        var page = Math.Max(1, search.Page);
+        var pageSize = Math.Clamp(search.PageSize, 1, MaxPageSize);
+
+        var query = Visible(search.Access);
+        query = search.Status is { } status
+            ? query.Where(x => x.Status == status)
+            : query.Where(x => x.Status != ServiceStatus.Archived);
+        if (search.Environment is { } environment)
+        {
+            query = query.Where(x => x.Environment == environment);
+        }
+        if (!string.IsNullOrWhiteSpace(search.Group))
+        {
+            var group = search.Group.Trim();
+            query = query.Where(x => x.Group == group);
+        }
+        if (!string.IsNullOrWhiteSpace(search.Owner))
+        {
+            var owner = search.Owner.Trim();
+            query = query.Where(x => x.OwnerName == owner);
+        }
+        if (!string.IsNullOrWhiteSpace(search.Text))
+        {
+            var pattern = "%" + EscapeLike(search.Text.Trim()) + "%";
+            query = query.Where(x =>
+                EF.Functions.Like(x.Name, pattern, "\\") ||
+                EF.Functions.Like(x.Description ?? string.Empty, pattern, "\\") ||
+                EF.Functions.Like(x.Group ?? string.Empty, pattern, "\\") ||
+                EF.Functions.Like(x.OwnerName ?? string.Empty, pattern, "\\") ||
+                EF.Functions.Like(x.OwnerEmail ?? string.Empty, pattern, "\\") ||
+                x.Endpoints.Any(e => EF.Functions.Like(e.Url, pattern, "\\")));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.Name).ThenBy(x => x.Environment)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(ServiceMapper.ToListItemExpression)
+            .ToListAsync(cancellationToken);
+
+        return new ServiceSearchResultDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
+    }
+
+    public async Task<ServiceFilterOptionsDto> GetFilterOptionsAsync(ServiceAccessDto access, CancellationToken cancellationToken = default)
+    {
+        var query = Visible(access);
+        var groups = await query.Where(x => x.Group != null).Select(x => x.Group!).Distinct().OrderBy(x => x).ToListAsync(cancellationToken);
+        var owners = await query.Where(x => x.OwnerName != null).Select(x => x.OwnerName!).Distinct().OrderBy(x => x).ToListAsync(cancellationToken);
+        return new ServiceFilterOptionsDto { Groups = groups, Owners = owners };
+    }
+
+    public Task<ServiceDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        dbContext.Services.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(ServiceMapper.ToDtoExpression)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<List<ServiceSummaryDto>> GetSummariesAsync(CancellationToken cancellationToken = default) =>
+        dbContext.Services.AsNoTracking()
+            .OrderBy(x => x.Environment).ThenBy(x => x.Name)
+            .Select(ServiceMapper.ToSummaryExpression)
+            .ToListAsync(cancellationToken);
+
+    public async Task<(SaveServiceResult Result, ServiceDto? Service)> CreateAsync(CreateServiceDto dto, CancellationToken cancellationToken = default)
+    {
+        // Kontrol og indsættelse i én transaktion (BEGIN IMMEDIATE), så to samtidige registreringer ikke giver dubletter.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var entity = dto.ToEntity();
+        var duplicate = await FindDuplicateAsync(null, entity.Name, entity.Environment, dto.KeyControllerUrl, cancellationToken);
+        if (duplicate is not null)
+        {
+            return (duplicate.Value, null);
+        }
+
+        dbContext.Services.Add(entity);
+        var result = await SaveAsync(entity, cancellationToken);
+        if (result != SaveServiceResult.Success)
+        {
+            return (result, null);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return (SaveServiceResult.Success, entity.ToDto());
+    }
+
+    public async Task<(SaveServiceResult Result, ServiceDto? Service)> UpdateAsync(
+        Guid id, SaveServiceDto dto, Guid expectedStamp, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var entity = await LoadAsync(id, cancellationToken);
+        if (entity is null)
+        {
+            return (SaveServiceResult.NotFound, null);
+        }
+        if (entity.Status == ServiceStatus.Archived)
+        {
+            return (SaveServiceResult.InvalidStatus, null);
+        }
+        if (entity.ConcurrencyStamp != expectedStamp)
+        {
+            return (SaveServiceResult.ConcurrencyConflict, null);
+        }
+
+        var duplicate = await FindDuplicateAsync(id, dto.Name.Trim(), dto.Environment, dto.KeyControllerUrl, cancellationToken);
+        if (duplicate is not null)
+        {
+            return (duplicate.Value, null);
+        }
+
+        dto.ApplyTo(entity);
+        var result = await SaveWithResultAsync(entity, cancellationToken);
+        if (result.Result == SaveServiceResult.Success)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
+    }
+
+    public async Task<(SaveServiceResult Result, ServiceDto? Service)> ArchiveAsync(Guid id, string reason, CancellationToken cancellationToken = default)
+    {
+        var entity = await LoadAsync(id, cancellationToken);
+        if (entity is null)
+        {
+            return (SaveServiceResult.NotFound, null);
+        }
+        if (entity.Status == ServiceStatus.Archived)
+        {
+            return (SaveServiceResult.InvalidStatus, null);
+        }
+
+        entity.Status = ServiceStatus.Archived;
+        entity.ArchivedAt = timeProvider.GetUtcNow().UtcDateTime;
+        entity.ArchivedReason = reason.Trim();
+        return await SaveWithResultAsync(entity, cancellationToken);
+    }
+
+    public async Task<(SaveServiceResult Result, ServiceDto? Service)> RestoreAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var entity = await LoadAsync(id, cancellationToken);
+        if (entity is null)
+        {
+            return (SaveServiceResult.NotFound, null);
+        }
+        if (entity.Status != ServiceStatus.Archived)
+        {
+            return (SaveServiceResult.InvalidStatus, null);
+        }
+
+        var keyControllerUrl = entity.Endpoints.FirstOrDefault(x => x.Kind == ServiceEndpointKind.KeyController)?.Url;
+        var duplicate = await FindDuplicateAsync(id, entity.Name, entity.Environment, keyControllerUrl, cancellationToken);
+        if (duplicate is not null)
+        {
+            return (duplicate.Value, null);
+        }
+
+        entity.Status = entity.ActivatedAt is null ? ServiceStatus.Draft : ServiceStatus.Paused;
+        entity.ArchivedAt = null;
+        entity.ArchivedReason = null;
+        var result = await SaveWithResultAsync(entity, cancellationToken);
+        if (result.Result == SaveServiceResult.Success)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
+    }
+
+    public Task<(SaveServiceResult Result, ServiceDto? Service)> PauseAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(id, x => x.Status == ServiceStatus.Active, ServiceStatus.Paused, cancellationToken);
+
+    public Task<(SaveServiceResult Result, ServiceDto? Service)> ResumeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(id, x => x.Status == ServiceStatus.Paused && x.ActivatedAt != null, ServiceStatus.Active, cancellationToken);
+
+    public async Task<bool> AddCredentialAsync(Guid serviceId, ServiceCredentialPurpose purpose, Guid secretId, CancellationToken cancellationToken = default)
+    {
+        if (!await dbContext.Services.AnyAsync(x => x.Id == serviceId, cancellationToken) ||
+            await dbContext.ServiceCredentials.AnyAsync(x => x.ServiceId == serviceId && x.Purpose == purpose, cancellationToken))
+        {
+            return false;
+        }
+
+        dbContext.ServiceCredentials.Add(new ServiceCredential { ServiceId = serviceId, Purpose = purpose, SecretId = secretId });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<Guid?> RemoveCredentialAsync(Guid serviceId, ServiceCredentialPurpose purpose, CancellationToken cancellationToken = default)
+    {
+        var credential = await dbContext.ServiceCredentials.FirstOrDefaultAsync(x => x.ServiceId == serviceId && x.Purpose == purpose, cancellationToken);
+        if (credential is null)
+        {
+            return null;
+        }
+
+        dbContext.ServiceCredentials.Remove(credential);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return credential.SecretId;
+    }
+
+    public async Task<bool> MarkCredentialRotatedAsync(Guid serviceId, ServiceCredentialPurpose purpose, CancellationToken cancellationToken = default)
+    {
+        var credential = await dbContext.ServiceCredentials.FirstOrDefaultAsync(x => x.ServiceId == serviceId && x.Purpose == purpose, cancellationToken);
+        if (credential is null)
+        {
+            return false;
+        }
+
+        credential.RotatedAt = timeProvider.GetUtcNow().UtcDateTime;
+        credential.LastValidatedAt = null;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Services, brugeren har adgang til. Administratorer (AllServices) ser alle.</summary>
+    private IQueryable<Service> Visible(ServiceAccessDto access)
+    {
+        var query = dbContext.Services.AsNoTracking();
+        if (access.AllServices)
+        {
+            return query;
+        }
+
+        var environments = access.Environments.Distinct().ToList();
+        var serviceIds = access.ServiceIds.Distinct().ToList();
+        return query.Where(x => environments.Contains(x.Environment) || serviceIds.Contains(x.Id));
+    }
+
+    private Task<Service?> LoadAsync(Guid id, CancellationToken cancellationToken) =>
+        dbContext.Services
+            .Include(x => x.Endpoints)
+            .Include(x => x.Credentials)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    private async Task<SaveServiceResult?> FindDuplicateAsync(
+        Guid? exceptId, string name, ServiceEnvironment environment, string? keyControllerUrl, CancellationToken cancellationToken)
+    {
+        var others = dbContext.Services.Where(x => x.Id != exceptId && x.Status != ServiceStatus.Archived && x.Environment == environment);
+        if (await others.AnyAsync(x => x.Name == name, cancellationToken))
+        {
+            return SaveServiceResult.DuplicateName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(keyControllerUrl))
+        {
+            var urlKey = ServiceMapper.UrlKey(keyControllerUrl);
+            if (await others.AnyAsync(x => x.Endpoints.Any(e => e.Kind == ServiceEndpointKind.KeyController && e.UrlKey == urlKey), cancellationToken))
+            {
+                return SaveServiceResult.DuplicateKeyController;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<(SaveServiceResult Result, ServiceDto? Service)> ChangeStatusAsync(
+        Guid id, Func<Service, bool> allowed, ServiceStatus status, CancellationToken cancellationToken)
+    {
+        var entity = await LoadAsync(id, cancellationToken);
+        if (entity is null)
+        {
+            return (SaveServiceResult.NotFound, null);
+        }
+        if (!allowed(entity))
+        {
+            return (SaveServiceResult.InvalidStatus, null);
+        }
+
+        entity.Status = status;
+        return await SaveWithResultAsync(entity, cancellationToken);
+    }
+
+    private async Task<(SaveServiceResult Result, ServiceDto? Service)> SaveWithResultAsync(Service entity, CancellationToken cancellationToken)
+    {
+        var result = await SaveAsync(entity, cancellationToken);
+        return (result, result == SaveServiceResult.Success ? entity.ToDto() : null);
+    }
+
+    /// <summary>
+    /// Gemmer med et nyt concurrency-stempel. Har en anden ændret rækken imens, er resultatet ConcurrencyConflict.
+    /// Rammer en anden registrering det unikke indeks (navn og miljø) samtidig, er resultatet DuplicateName.
+    /// </summary>
+    private async Task<SaveServiceResult> SaveAsync(Service entity, CancellationToken cancellationToken)
+    {
+        if (dbContext.Entry(entity).State != EntityState.Added)
+        {
+            entity.ConcurrencyStamp = Guid.NewGuid();
+        }
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return SaveServiceResult.Success;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            dbContext.ChangeTracker.Clear();
+            return SaveServiceResult.ConcurrencyConflict;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 })
+        {
+            // SQLITE_CONSTRAINT_UNIQUE
+            dbContext.ChangeTracker.Clear();
+            return SaveServiceResult.DuplicateName;
+        }
+    }
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+}

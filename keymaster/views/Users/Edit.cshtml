@@ -55,6 +55,18 @@
     </form>
 </section>
 
+<km-card title="Adgang til services">
+    @if (Model.Role == UserRole.Administrator)
+    {
+        <p class="muted small">Administratorer har altid adgang til alle services.</p>
+    }
+    else
+    {
+        <p class="muted small">Brugeren ser kun de miljøer og services, du vælger. Uden valg ser brugeren ingen services.</p>
+        <a class="btn" asp-action="Access" asp-route-id="@Model.Id"><km-icon name="server" />Ret adgang</a>
+    }
+</km-card>
+
 <km-card title="Totrinsbekræftelse">
     @if (Model.TwoFactorEnabled)
     {

@@ -3,6 +3,7 @@ using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.TagHelpers;
+using keymaster.Managers.Services.Interfaces;
 using keymaster.Managers.TwoFactor.Interfaces;
 using keymaster.Repositories.Users.Interfaces;
 using keymaster.ViewModels.Users;
@@ -19,6 +20,7 @@ namespace keymaster.Controllers;
 public class UsersController(
     IUserRepository userRepository,
     ITwoFactorManager twoFactorManager,
+    IServiceManager serviceManager,
     MfaSettings mfaSettings,
     IAuditTrail auditTrail) : Controller
 {
@@ -232,6 +234,56 @@ public class UsersController(
         TempData.SetSuccess(mfaSettings.IsRequiredFor(user.Role)
             ? $"Totrinsbekræftelsen for {user.UserName} er nulstillet. Brugeren er logget ud og skal tilmelde sig igen ved næste login."
             : $"Totrinsbekræftelsen for {user.UserName} er nulstillet. Brugeren er logget ud og kan slå den til igen under Totrinsbekræftelse.");
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    /// <summary>Adgang til services: de miljøer og services, brugeren kan se. Administratorer har altid adgang til alle.</summary>
+    [HttpGet]
+    [RequireRecentAuthentication]
+    public async Task<IActionResult> Access(Guid id, CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetByIdAsync(id, cancellationToken);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        var access = await serviceManager.GetUserAccessAsync(id, cancellationToken);
+        var services = await serviceManager.GetSummariesAsync(cancellationToken);
+        return View(user.ToAccessUsersViewModel(access, services));
+    }
+
+    [HttpPost]
+    [RequireRecentAuthentication]
+    public async Task<IActionResult> Access(Guid id, AccessUsersViewModel model, CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetByIdAsync(id, cancellationToken);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        if (user.Role == UserRole.Administrator)
+        {
+            TempData.SetError($"{user.UserName} er administrator og har altid adgang til alle services.");
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var before = await serviceManager.GetUserAccessAsync(id, cancellationToken);
+        var services = await serviceManager.GetSummariesAsync(cancellationToken);
+        if (!await serviceManager.SetUserAccessAsync(id, model.ToUserServiceAccessDto(), cancellationToken))
+        {
+            return NotFound();
+        }
+
+        var after = await serviceManager.GetUserAccessAsync(id, cancellationToken);
+        var record = user.ToServiceAccessChangedAuditRecord(before, after, services);
+        if (record.Changes is not null)
+        {
+            await auditTrail.RecordAsync(record, cancellationToken);
+        }
+
+        TempData.SetSuccess($"Adgangen til services for {user.UserName} er gemt.");
         return RedirectToAction(nameof(Edit), new { id });
     }
 }

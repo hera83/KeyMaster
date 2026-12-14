@@ -12,7 +12,8 @@ public static class NavigationMenu
     [
         new("Arbejdsområde",
         [
-            new("Dashboard", "Home", "Index", "home", null, ["Home"])
+            new("Dashboard", "Home", "Index", "home", null, ["Home"]),
+            new("Services", "Services", "Index", "server", null, ["Services"])
         ]),
         new("Drift", []),
         new("System",

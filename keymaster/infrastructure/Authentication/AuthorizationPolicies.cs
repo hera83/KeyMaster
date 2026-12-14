@@ -17,6 +17,12 @@ public static class AuthorizationPolicies
     /// <summary>Administrator og Drift: overvågning, hændelser, vedligeholdelse og genforsøg af mails.</summary>
     public const string Operations = "Operations";
 
+    /// <summary>
+    /// Adgang til én service (resource-based): Administrator eller brugerens miljøer og services i UserServiceScopes.
+    /// Bruges med <c>IAuthorizationService.AuthorizeAsync(User, new ServiceResource(id, miljø), ServiceAccess)</c> og er ikke en rolle-policy.
+    /// </summary>
+    public const string ServiceAccess = "ServiceAccess";
+
     /// <summary>Rollerne, hver policy lukker ind, som rolle-claim-værdier.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Roles = new Dictionary<string, string[]>
     {

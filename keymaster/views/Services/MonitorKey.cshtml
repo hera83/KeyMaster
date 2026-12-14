@@ -1,0 +1,43 @@
+@model keymaster.ViewModels.Services.MonitorKeyServicesViewModel
+@{
+    var title = Model.HasMonitorKey ? "Skift overvågningsnøgle" : "Tilføj overvågningsnøgle";
+    ViewData["Title"] = title;
+}
+<partial name="_Header" model="Model.Header" />
+<km-page-header title="@title" description="@($"{Model.Header.Name} · {Model.Header.EnvironmentText}")" />
+
+<div class="stack narrow">
+<section class="card">
+    <form asp-action="MonitorKey" asp-route-id="@Model.Header.Id" method="post" class="form-stack" autocomplete="off">
+        <p class="muted small">En almindelig nøgle med læseadgang, som REST- og MCP-checks bruger, så Master Key ikke sendes ved hver kontrol.</p>
+        <div asp-validation-summary="ModelOnly"></div>
+        @if (Model.HasMonitorKey)
+        {
+            <div class="kv">
+                <div><small>Nuværende nøgle gemt</small><span><km-time value="@Model.RotatedAt" fallback="–" /></span></div>
+            </div>
+        }
+        <div class="field">
+            <label asp-for="MonitorKey"></label>
+            <input asp-for="MonitorKey" autocomplete="new-password" spellcheck="false" />
+            <span asp-validation-for="MonitorKey"></span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem overvågningsnøgle</button>
+            <a class="btn" asp-action="Details" asp-route-id="@Model.Header.Id">Annullér</a>
+        </div>
+    </form>
+</section>
+
+@if (Model.HasMonitorKey)
+{
+    <km-card title="Fjern overvågningsnøglen">
+        <p class="muted small">Checks bruger så kun de endpoints, der ikke kræver en nøgle.</p>
+        <km-confirm action="@Url.Action("RemoveMonitorKey", new { id = Model.Header.Id })"
+                    button-text="Fjern overvågningsnøgle" button-icon="trash" button-class="btn danger"
+                    title="Fjern overvågningsnøgle"
+                    consequence="Nøglen slettes fra KeyMaster. Den virker stadig på servicen, indtil den tilbagekaldes dér."
+                    confirm-text="Fjern" />
+    </km-card>
+}
+</div>

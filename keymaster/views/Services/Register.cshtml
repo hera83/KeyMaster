@@ -1,0 +1,36 @@
+@model keymaster.ViewModels.Services.RegisterServicesViewModel
+@{
+    ViewData["Title"] = "Registrér service";
+}
+<p class="crumbs"><a asp-action="Index">Services</a> / Registrér service</p>
+<km-page-header title="Registrér service" description="Servicen oprettes som kladde. Den overvåges ikke, før Master Key er testet." />
+
+<section class="card wide">
+    <form asp-action="Register" method="post" class="form-stack" autocomplete="off">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_Fields" model="Model" />
+
+        <fieldset class="form-stack">
+            <legend>Nøgler</legend>
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="MasterKey"></label>
+                    <input asp-for="MasterKey" autocomplete="new-password" spellcheck="false" aria-describedby="master-key-help" />
+                    <span asp-validation-for="MasterKey"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="MonitorKey"></label>
+                    <input asp-for="MonitorKey" autocomplete="new-password" spellcheck="false" aria-describedby="monitor-key-help" />
+                    <span asp-validation-for="MonitorKey"></span>
+                </div>
+            </div>
+            <p class="muted tiny" id="master-key-help">Master Key gemmes krypteret og vises aldrig igen. Skriv den igen, hvis formularen vises med fejl.</p>
+            <p class="muted tiny" id="monitor-key-help">Overvågningsnøglen er en almindelig nøgle med læseadgang, som REST- og MCP-checks bruger i stedet for Master Key.</p>
+        </fieldset>
+
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Registrér service</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

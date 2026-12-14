@@ -1,0 +1,48 @@
+@model keymaster.ViewModels.Users.AccessUsersViewModel
+@{
+    ViewData["Title"] = "Adgang til services";
+}
+<km-page-header title="Adgang til services" description="@($"{Model.UserName} · {Model.RoleText}")" />
+
+<div class="stack narrow">
+@if (Model.IsAdministrator)
+{
+    <km-alert tone="info" title="Administrator">Administratorer har altid adgang til alle services. Skift rollen på brugerens side for at begrænse adgangen.</km-alert>
+    <p><a class="btn" asp-action="Edit" asp-route-id="@Model.Id"><km-icon name="arrow-left" />Tilbage til brugeren</a></p>
+}
+else
+{
+    <section class="card">
+        <form asp-action="Access" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <p class="muted small">Brugeren ser og arbejder kun med de valgte services. Rollen bestemmer stadig, hvad brugeren må gøre med dem. Ændringen gælder fra næste side, brugeren åbner.</p>
+
+            <fieldset class="form-stack">
+                <legend>Hele miljøer</legend>
+                <p class="muted tiny">Giver adgang til alle services i miljøet, også dem, der registreres senere.</p>
+                @foreach (var option in Model.Environments)
+                {
+                    <label class="checkline"><input type="checkbox" name="@nameof(Model.SelectedEnvironments)" value="@option.Value" checked="@option.Selected" /> @option.Text</label>
+                }
+            </fieldset>
+
+            <fieldset class="form-stack">
+                <legend>Enkelte services</legend>
+                @if (Model.Services.Count == 0)
+                {
+                    <p class="muted small">Der er ingen registrerede services endnu.</p>
+                }
+                @foreach (var option in Model.Services)
+                {
+                    <label class="checkline"><input type="checkbox" name="@nameof(Model.SelectedServiceIds)" value="@option.Value" checked="@option.Selected" /> @option.Text <small class="muted">@option.Detail</small></label>
+                }
+            </fieldset>
+
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem adgang</button>
+                <a class="btn" asp-action="Edit" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+}
+</div>

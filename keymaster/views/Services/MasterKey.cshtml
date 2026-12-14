@@ -1,0 +1,27 @@
+@model keymaster.ViewModels.Services.MasterKeyServicesViewModel
+@{
+    ViewData["Title"] = "Skift Master Key";
+}
+<partial name="_Header" model="Model.Header" />
+<km-page-header title="Skift Master Key" description="@($"{Model.Header.Name} · {Model.Header.EnvironmentText}")" />
+
+<section class="card narrow">
+    <form asp-action="MasterKey" asp-route-id="@Model.Header.Id" method="post" class="form-stack" autocomplete="off">
+        <km-alert tone="warning">Kun KeyMasters kopi ændres. Skift først nøglen på servicen, og gem derefter den nye værdi her.</km-alert>
+        <div asp-validation-summary="ModelOnly"></div>
+        <div class="kv">
+            <div><small>Nuværende nøgle skiftet</small><span><km-time value="@Model.RotatedAt" fallback="–" /></span></div>
+            <div><small>Sidst testet</small><span><km-time value="@Model.LastValidatedAt" fallback="aldrig" /></span></div>
+        </div>
+        <div class="field">
+            <label asp-for="MasterKey"></label>
+            <input asp-for="MasterKey" autocomplete="new-password" spellcheck="false" aria-describedby="master-key-help" />
+            <span asp-validation-for="MasterKey"></span>
+            <p class="muted tiny" id="master-key-help">Den gamle værdi overskrives. Den nye gemmes krypteret og vises aldrig igen.</p>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem ny Master Key</button>
+            <a class="btn" asp-action="Details" asp-route-id="@Model.Header.Id">Annullér</a>
+        </div>
+    </form>
+</section>

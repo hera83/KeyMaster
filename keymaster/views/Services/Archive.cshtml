@@ -1,0 +1,39 @@
+@model keymaster.ViewModels.Services.ArchiveServicesViewModel
+@{
+    ViewData["Title"] = "Arkivér service";
+}
+<partial name="_Header" model="Model.Header" />
+<km-page-header title="Arkivér service" description="@($"{Model.Header.Name} · {Model.Header.EnvironmentText}")" />
+
+<div class="stack narrow">
+<km-alert tone="warning" title="Hvad sker der?">
+    Servicen overvåges og synkroniseres ikke mere og vises ikke i listen. Intet slettes: nøgler, forbrugere og historik bevares, og servicen kan gendannes.
+</km-alert>
+
+<km-card title="Det hører til servicen">
+    <div class="kv">
+        @foreach (var key in Model.Keys)
+        {
+            <div><small>@key.Name</small><span>@(key.IsSet ? "Gemt krypteret (bevares)" : "Ikke sat")</span></div>
+        }
+        <div><small>API-nøgler</small><span>Ingen registreret</span></div>
+        <div><small>Forbrugere</small><span>Ingen registreret</span></div>
+    </div>
+</km-card>
+
+<section class="card">
+    <form asp-action="Archive" asp-route-id="@Model.Header.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <div class="field">
+            <label asp-for="Reason"></label>
+            <textarea asp-for="Reason" rows="3"></textarea>
+            <span asp-validation-for="Reason"></span>
+            <p class="muted tiny">Gemmes i revisionsloggen og vises på servicens side.</p>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn danger">Arkivér</button>
+            <a class="btn" asp-action="Details" asp-route-id="@Model.Header.Id">Annullér</a>
+        </div>
+    </form>
+</section>
+</div>

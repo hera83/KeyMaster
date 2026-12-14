@@ -10,6 +10,8 @@ using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
+using keymaster.Managers.Services;
+using keymaster.Managers.Services.Interfaces;
 using keymaster.Managers.TwoFactor;
 using keymaster.Managers.TwoFactor.Interfaces;
 using keymaster.Repositories.AllowedDestinations;
@@ -22,6 +24,10 @@ using keymaster.Repositories.Logs;
 using keymaster.Repositories.Logs.Interfaces;
 using keymaster.Repositories.Secrets;
 using keymaster.Repositories.Secrets.Interfaces;
+using keymaster.Repositories.Services;
+using keymaster.Repositories.Services.Interfaces;
+using keymaster.Repositories.UserServiceScopes;
+using keymaster.Repositories.UserServiceScopes.Interfaces;
 using keymaster.Repositories.Users;
 using keymaster.Repositories.Users.Dtos;
 using keymaster.Repositories.Users.Interfaces;
@@ -199,7 +205,14 @@ builder.Services.AddAuthorization(options =>
     {
         options.AddPolicy(policyName, policy => policy.RequireRole(roles));
     }
+
+    // Adgang pr. service (resource-based): ServiceAccessHandler afgør den ud fra UserServiceScopes.
+    options.AddPolicy(AuthorizationPolicies.ServiceAccess, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ServiceAccessRequirement()));
 });
+builder.Services.AddScoped<ServiceAccess>();
+builder.Services.AddScoped<IAuthorizationHandler, ServiceAccessHandler>();
 
 // Repositories
 builder.Services.AddScoped<ILogRepository, LogRepository>();
@@ -208,12 +221,15 @@ builder.Services.AddScoped<IHealthRepository, HealthRepository>();
 builder.Services.AddScoped<IAuditEntryRepository, AuditEntryRepository>();
 builder.Services.AddScoped<ISecretRepository, SecretRepository>();
 builder.Services.AddScoped<IAllowedDestinationRepository, AllowedDestinationRepository>();
+builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
+builder.Services.AddScoped<IUserServiceScopeRepository, UserServiceScopeRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
 
 // Managers
 builder.Services.AddScoped<ITwoFactorManager, TwoFactorManager>();
+builder.Services.AddScoped<IServiceManager, ServiceManager>();
 
 // Eksterne services
 

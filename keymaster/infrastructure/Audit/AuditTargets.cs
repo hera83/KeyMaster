@@ -5,4 +5,5 @@ public static class AuditTargets
 {
     public const string User = "Bruger";
     public const string AllowedDestination = "Tilladt destination";
+    public const string Service = "Service";
 }

@@ -1,0 +1,113 @@
+@model keymaster.ViewModels.Services.ServiceFormViewModel
+@using keymaster.ViewModels.Services
+
+<km-alert tone="info">KeyController er obligatorisk. REST og MCP er valgfri og deler nøgleadministrationen.</km-alert>
+
+@if (Model.UrlsFilled)
+{
+    <km-alert tone="success" title="URL'erne er udfyldt">Kontrollér dem, og ret dem, hvis servicen bruger andre ruter.</km-alert>
+}
+
+<div class="form-grid">
+    <div class="field">
+        <label asp-for="Name"></label>
+        <input asp-for="Name" autocomplete="off" />
+        <span asp-validation-for="Name"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Environment"></label>
+        <select asp-for="Environment" asp-items="Html.GetEnumSelectList<ServiceEnvironment>()">
+            <option value="">Vælg miljø</option>
+        </select>
+        <span asp-validation-for="Environment"></span>
+    </div>
+
+    <div class="field full">
+        <label asp-for="Description"></label>
+        <input asp-for="Description" autocomplete="off" />
+        <span asp-validation-for="Description"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Group"></label>
+        <input asp-for="Group" autocomplete="off" />
+        <span asp-validation-for="Group"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Version"></label>
+        <input asp-for="Version" autocomplete="off" />
+        <span asp-validation-for="Version"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="OwnerName"></label>
+        <input asp-for="OwnerName" autocomplete="off" />
+        <span asp-validation-for="OwnerName"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="OwnerEmail"></label>
+        <input asp-for="OwnerEmail" type="email" autocomplete="off" />
+        <span asp-validation-for="OwnerEmail"></span>
+    </div>
+</div>
+
+<fieldset class="form-stack">
+    <legend>Adresser</legend>
+    <div class="form-grid">
+        <div class="field">
+            <label asp-for="ProjectType"></label>
+            <select asp-for="ProjectType" asp-items="Html.GetEnumSelectList<ServiceProjectType>()" aria-describedby="project-type-help">
+                <option value="">Vælg projekttype</option>
+            </select>
+            <span asp-validation-for="ProjectType"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="BaseUrl"></label>
+            <input asp-for="BaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://service.example.com" />
+            <span asp-validation-for="BaseUrl"></span>
+        </div>
+
+        <div class="field full">
+            <dl class="role-help" id="project-type-help">
+                @foreach (var type in Enum.GetValues<ServiceProjectType>())
+                {
+                    <dt>@type.GetDisplayName()</dt>
+                    <dd>@type.GetDisplayDescription()</dd>
+                }
+            </dl>
+            <div class="actions-row">
+                <button type="submit" name="fill" value="1" class="btn" formnovalidate data-fill-urls data-url-templates="@ServiceFormViewModel.UrlTemplatesJson"><km-icon name="refresh" />Udfyld URL'er ud fra projekttypen</button>
+            </div>
+            <p class="muted tiny" data-fill-status role="status"></p>
+        </div>
+
+        <div class="field full">
+            <label asp-for="KeyControllerUrl"></label>
+            <input asp-for="KeyControllerUrl" type="url" autocomplete="off" spellcheck="false" />
+            <span asp-validation-for="KeyControllerUrl"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="RestUrl"></label>
+            <input asp-for="RestUrl" type="url" autocomplete="off" spellcheck="false" />
+            <span asp-validation-for="RestUrl"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="McpUrl"></label>
+            <input asp-for="McpUrl" type="url" autocomplete="off" spellcheck="false" />
+            <span asp-validation-for="McpUrl"></span>
+        </div>
+
+        <div class="field full">
+            <label asp-for="OpenApiUrl"></label>
+            <input asp-for="OpenApiUrl" type="url" autocomplete="off" spellcheck="false" />
+            <span asp-validation-for="OpenApiUrl"></span>
+        </div>
+    </div>
+    <p class="muted tiny">Adresserne må ikke indeholde nøgler eller adgangskoder. Private adresser og http kræver en tilladt destination under Administration, før KeyMaster kan kalde dem.</p>
+</fieldset>

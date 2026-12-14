@@ -1,0 +1,125 @@
+@model keymaster.ViewModels.Services.DetailsServicesViewModel
+@{
+    ViewData["Title"] = Model.Header.Name;
+    var header = Model.Header;
+}
+<partial name="_Header" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")">
+    @if (Model.CanManage)
+    {
+        @if (Model.IsArchived)
+        {
+            <km-confirm action="@Url.Action("Restore", new { id = header.Id })"
+                        button-text="Gendan" button-icon="refresh" button-class="btn primary"
+                        title="Gendan service"
+                        consequence="@($"{header.Name} bliver gendannet som kladde eller pauset. Den overvåges ikke, før den er aktiv igen.")"
+                        confirm-text="Gendan" tone="primary" />
+        }
+        else
+        {
+            <a class="btn primary" asp-action="Edit" asp-route-id="@header.Id"><km-icon name="edit" />Redigér</a>
+            @if (Model.CanPause)
+            {
+                <km-confirm action="@Url.Action("Pause", new { id = header.Id })"
+                            button-text="Pausér" button-icon="pause" button-class="btn"
+                            title="Pausér service"
+                            consequence="@($"{header.Name} overvåges og synkroniseres ikke, før den genoptages.")"
+                            confirm-text="Pausér" tone="primary" />
+            }
+            @if (Model.CanResume)
+            {
+                <km-confirm action="@Url.Action("Resume", new { id = header.Id })"
+                            button-text="Genoptag" button-icon="play" button-class="btn"
+                            title="Genoptag service"
+                            consequence="@($"{header.Name} bliver aktiv og overvåges igen.")"
+                            confirm-text="Genoptag" tone="primary" />
+            }
+            <a class="btn" asp-action="Archive" asp-route-id="@header.Id"><km-icon name="inbox" />Arkivér</a>
+        }
+    }
+</km-page-header>
+
+<partial name="_Tabs" model="header" />
+
+<div class="stack">
+    @if (Model.IsArchived)
+    {
+        <km-alert tone="warning" title="Servicen er arkiveret">
+            Arkiveret <km-time value="@Model.ArchivedAt" />. Begrundelse: @Model.ArchivedReason. Nøgler og historik er bevaret, men servicen kan ikke ændres, før den er gendannet.
+        </km-alert>
+    }
+    else if (header.Status == keymaster.Data.Models.ServiceStatus.Draft)
+    {
+        <km-alert tone="info" title="Kladde">
+            Servicen overvåges og synkroniseres ikke, før Master Key er testet mod KeyController.
+        </km-alert>
+    }
+
+    <div class="grid g3">
+        @foreach (var item in Model.Interfaces)
+        {
+            <section class="card iface" aria-labelledby="iface-@item.Icon">
+                <div class="iface-head">
+                    <span class="symbol"><km-icon name="@item.Icon" /></span>
+                    <h2 id="iface-@item.Icon">@item.Name</h2>
+                </div>
+                <div><km-badge tone="@item.StatusTone">@item.StatusText</km-badge></div>
+                @if (item.Url is not null)
+                {
+                    <p class="mono small url">@item.Url</p>
+                }
+                <p class="muted small">@item.Help</p>
+            </section>
+        }
+    </div>
+
+    <div class="grid g2">
+        <km-card title="Serviceinformation">
+            <div class="kv">
+                <div><small>Navn</small><span>@header.Name</span></div>
+                <div><small>Miljø</small><span><span class="tag">@header.EnvironmentText</span></span></div>
+                <div><small>Status</small><span><km-badge tone="@header.StatusTone">@header.StatusText</km-badge></span></div>
+                <div><small>Projekttype</small><span>@Model.ProjectTypeText</span></div>
+                <div><small>Gruppe</small><span>@(Model.Group ?? "–")</span></div>
+                <div><small>Version</small><span>@(Model.Version ?? "–")</span></div>
+                <div><small>Ansvarlig</small><span>@(Model.OwnerName ?? "–")</span></div>
+                <div><small>Ansvarligs e-mail</small><span>@(Model.OwnerEmail ?? "–")</span></div>
+                <div><small>Base-URL</small><span class="mono url">@(Model.BaseUrl ?? "–")</span></div>
+                <div><small>OpenAPI-dokument</small><span class="mono url">@(Model.OpenApiUrl ?? "–")</span></div>
+                <div><small>Registreret</small><span><km-time value="@Model.CreatedAt" /></span></div>
+                <div><small>Sidst ændret</small><span><km-time value="@Model.UpdatedAt" /></span></div>
+            </div>
+            <p class="muted small">@header.StatusDescription</p>
+        </km-card>
+
+        <km-card title="KeyMasters nøgler til servicen">
+            <div class="kv">
+                @foreach (var key in Model.Keys)
+                {
+                    <div>
+                        <small>@key.Name</small>
+                        @if (key.IsSet)
+                        {
+                            <span>
+                                <km-badge tone="green" icon="lock">Gemt krypteret</km-badge>
+                                <small class="muted">Skiftet <km-time value="@(key.RotatedAt ?? key.SetAt)" />. Testet <km-time value="@key.LastValidatedAt" fallback="aldrig" />.</small>
+                            </span>
+                        }
+                        else
+                        {
+                            <span><km-badge tone="gray">Ikke sat</km-badge></span>
+                        }
+                    </div>
+                }
+            </div>
+            <p class="muted small">Værdierne vises aldrig. De bruges kun på serveren til kald til servicen.</p>
+            @if (Model.CanManage && !Model.IsArchived)
+            {
+                <div class="actions-row">
+                    <a class="btn" asp-action="MasterKey" asp-route-id="@header.Id"><km-icon name="key" />Skift Master Key</a>
+                    <a class="btn" asp-action="MonitorKey" asp-route-id="@header.Id"><km-icon name="eye" />@(Model.HasMonitorKey ? "Skift overvågningsnøgle" : "Tilføj overvågningsnøgle")</a>
+                </div>
+            }
+        </km-card>
+    </div>
+</div>
