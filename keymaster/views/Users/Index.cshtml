@@ -1,0 +1,40 @@
+@model keymaster.ViewModels.Users.IndexUsersViewModel
+@{
+    ViewData["Title"] = "Brugere";
+}
+<h1>@ViewData["Title"]</h1>
+<p><a asp-action="Create">Opret bruger</a></p>
+<table>
+    <thead>
+        <tr>
+            <th>Brugernavn</th>
+            <th>Visningsnavn</th>
+            <th>Administrator</th>
+            <th>Aktiv</th>
+            <th>Sidste login</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var user in Model.Users)
+        {
+            <tr>
+                <td>@user.UserName</td>
+                <td>@user.DisplayName</td>
+                <td>@(user.IsAdmin ? "Ja" : "Nej")</td>
+                <td>@(user.IsActive ? "Ja" : "Nej")</td>
+                <td>@(user.LastLoginAt?.ToLocalTime().ToString("g") ?? "Aldrig")</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@user.Id">Ret</a>
+                    <a asp-action="ResetPassword" asp-route-id="@user.Id">Ny adgangskode</a>
+                    @if (!user.IsCurrentUser)
+                    {
+                        <form asp-action="Delete" asp-route-id="@user.Id" method="post">
+                            <button type="submit">Slet</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

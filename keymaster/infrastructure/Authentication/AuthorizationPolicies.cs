@@ -1,0 +1,6 @@
+namespace keymaster.Infrastructure.Authentication;
+
+public static class AuthorizationPolicies
+{
+    public const string AdminOnly = "AdminOnly";   // kun brugere med IsAdmin
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] – KeyMaster</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav>
+            <a asp-controller="Home" asp-action="Index">KeyMaster</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                @if (User.IsInRole(UserClaimTypes.AdminRole))
+                {
+                    <a asp-controller="Users" asp-action="Index">Brugere</a>
+                }
+                <a asp-controller="Account" asp-action="ChangePassword">@User.FindFirst(UserClaimTypes.DisplayName)?.Value</a>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit">Log ud</button>
+                </form>
+            }
+        </nav>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

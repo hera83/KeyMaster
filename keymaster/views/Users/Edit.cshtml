@@ -1,0 +1,22 @@
+@model keymaster.ViewModels.Users.EditUsersViewModel
+@{
+    ViewData["Title"] = "Ret bruger";
+}
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="UserName" type="hidden" />
+
+    <p>@Html.DisplayNameFor(m => m.UserName): <strong>@Model.UserName</strong></p>
+
+    <label asp-for="DisplayName"></label>
+    <input asp-for="DisplayName" />
+    <span asp-validation-for="DisplayName"></span>
+
+    <label><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+    <label><input asp-for="IsActive" /> @Html.DisplayNameFor(m => m.IsActive)</label>
+
+    <button type="submit">Gem</button>
+    <a asp-action="Index">Annullér</a>
+</form>

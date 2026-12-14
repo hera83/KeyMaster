@@ -1,0 +1,7 @@
+@model keymaster.ViewModels.Home.StatusHomeViewModel
+@{
+    ViewData["Title"] = Model.StatusCode == 404 ? "Siden findes ikke" : "Fejl";
+}
+<h1>@ViewData["Title"]</h1>
+<p>Statuskode @Model.StatusCode.</p>
+<p><a asp-controller="Home" asp-action="Index">Til forsiden</a></p>

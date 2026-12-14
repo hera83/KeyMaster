@@ -1,0 +1,25 @@
+@model keymaster.ViewModels.Users.CreateUsersViewModel
+@{
+    ViewData["Title"] = "Opret bruger";
+}
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+
+    <label asp-for="UserName"></label>
+    <input asp-for="UserName" autocomplete="off" />
+    <span asp-validation-for="UserName"></span>
+
+    <label asp-for="DisplayName"></label>
+    <input asp-for="DisplayName" />
+    <span asp-validation-for="DisplayName"></span>
+
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="new-password" />
+    <span asp-validation-for="Password"></span>
+
+    <label><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+
+    <button type="submit">Opret</button>
+    <a asp-action="Index">Annullér</a>
+</form>

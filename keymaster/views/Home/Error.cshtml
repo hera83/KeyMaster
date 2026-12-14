@@ -1,0 +1,10 @@
+@model keymaster.ViewModels.Home.ErrorHomeViewModel
+@{
+    ViewData["Title"] = "Fejl";
+}
+<h1>Der opstod en fejl</h1>
+<p>Prøv igen om lidt. Kontakt support, hvis fejlen bliver ved, og oplys fejl-id'et.</p>
+@if (!string.IsNullOrEmpty(Model.RequestId))
+{
+    <p>Fejl-id: <code>@Model.RequestId</code></p>
+}
