@@ -1,4 +1,6 @@
+using keymaster.Extensions;
 using keymaster.Infrastructure.Authentication;
+using keymaster.Infrastructure.TagHelpers;
 using keymaster.Repositories.Users.Interfaces;
 using keymaster.ViewModels.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -31,9 +33,11 @@ public class UsersController(IUserRepository userRepository) : Controller
         if (user is null)
         {
             ModelState.AddModelError(nameof(model.UserName), "Brugernavnet findes allerede.");
+            model.Password = string.Empty;
             return View(model);
         }
 
+        TempData.SetSuccess($"Brugeren {user.UserName} er oprettet.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -64,7 +68,13 @@ public class UsersController(IUserRepository userRepository) : Controller
         }
 
         var updated = await userRepository.UpdateAsync(id, model.ToUpdateUserDto(), cancellationToken);
-        return updated is null ? NotFound() : RedirectToAction(nameof(Index));
+        if (updated is null)
+        {
+            return NotFound();
+        }
+
+        TempData.SetSuccess($"Brugeren {updated.UserName} er gemt.");
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
@@ -89,19 +99,45 @@ public class UsersController(IUserRepository userRepository) : Controller
             return View(model);
         }
 
-        return await userRepository.SetPasswordAsync(id, model.NewPassword, cancellationToken)
-            ? RedirectToAction(nameof(Index))
-            : NotFound();
+        if (!await userRepository.SetPasswordAsync(id, model.NewPassword, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        TempData.SetSuccess($"Brugeren {model.UserName} har fået en ny adgangskode og er logget ud alle steder.");
+        return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>Sletter en bruger. Bekræftelsesdialogen (km-confirm) sender brugernavnet som ConfirmValue, og det kontrolleres her.</summary>
     [HttpPost]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(
+        Guid id,
+        [FromForm(Name = ConfirmTagHelper.ConfirmValueField)] string? confirmValue,
+        CancellationToken cancellationToken)
     {
         if (id == UserPrincipalFactory.GetUserId(User))
         {
             return BadRequest();
         }
 
-        return await userRepository.DeleteAsync(id, cancellationToken) ? RedirectToAction(nameof(Index)) : NotFound();
+        var user = await userRepository.GetByIdAsync(id, cancellationToken);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        if (!string.Equals(confirmValue?.Trim(), user.UserName, StringComparison.OrdinalIgnoreCase))
+        {
+            TempData.SetError($"Brugeren {user.UserName} blev ikke slettet, fordi brugernavnet ikke blev skrevet korrekt.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!await userRepository.DeleteAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        TempData.SetSuccess($"Brugeren {user.UserName} er slettet.");
+        return RedirectToAction(nameof(Index));
     }
 }

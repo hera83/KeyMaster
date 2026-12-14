@@ -2,21 +2,32 @@
 @{
     ViewData["Title"] = "Ret bruger";
 }
-<h1>@ViewData["Title"]</h1>
-<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
-    <div asp-validation-summary="ModelOnly"></div>
-    <input asp-for="Id" type="hidden" />
-    <input asp-for="UserName" type="hidden" />
+<km-page-header title="Ret bruger" description="Ændrede rettigheder og deaktivering slår igennem med det samme." />
 
-    <p>@Html.DisplayNameFor(m => m.UserName): <strong>@Model.UserName</strong></p>
+<section class="card narrow">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="UserName" type="hidden" />
 
-    <label asp-for="DisplayName"></label>
-    <input asp-for="DisplayName" />
-    <span asp-validation-for="DisplayName"></span>
+        <div class="kv">
+            <div><small>@Html.DisplayNameFor(m => m.UserName)</small><span class="mono">@Model.UserName</span></div>
+        </div>
 
-    <label><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
-    <label><input asp-for="IsActive" /> @Html.DisplayNameFor(m => m.IsActive)</label>
+        <div class="field">
+            <label asp-for="DisplayName"></label>
+            <input asp-for="DisplayName" autocomplete="off" />
+            <span asp-validation-for="DisplayName"></span>
+        </div>
 
-    <button type="submit">Gem</button>
-    <a asp-action="Index">Annullér</a>
-</form>
+        <div>
+            <label class="checkline"><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+            <label class="checkline"><input asp-for="IsActive" /> @Html.DisplayNameFor(m => m.IsActive)</label>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

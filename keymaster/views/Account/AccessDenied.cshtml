@@ -1,6 +1,9 @@
 @{
     ViewData["Title"] = "Ingen adgang";
 }
-<h1>Ingen adgang</h1>
-<p>Du har ikke adgang til siden.</p>
-<p><a asp-controller="Home" asp-action="Index">Til forsiden</a></p>
+<section class="card">
+    <km-state kind="denied" title="Ingen adgang">
+        <p>Din rolle giver ikke adgang til siden. Kontakt en administrator, hvis du skal bruge den.</p>
+        <p><a class="btn" asp-controller="Home" asp-action="Index"><km-icon name="home" />Til forsiden</a></p>
+    </km-state>
+</section>

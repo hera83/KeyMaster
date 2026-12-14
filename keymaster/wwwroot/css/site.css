@@ -1,5 +1,1497 @@
-/* Minimum fra templaten. KeyMasters design kommer i step 02. */
-body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 1rem; }
-nav { display: flex; gap: 1rem; align-items: center; }
-form label { display: block; margin-top: .75rem; }
-.field-validation-error, .validation-summary-errors { color: #b00020; }
+/* =====================================================================
+   KeyMaster – stylesheet
+   Porteret fra prototypen i .poc/poc/style.css og udbygget med temaer,
+   tilgængelighed og de fælles komponenter (tag helpers i infrastructure/TagHelpers).
+   Ingen inline-styles i views: alt udseende står her.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. Tema-variabler
+   Lyst tema er standard. data-theme="dark" giver mørkt, og data-theme="system"
+   følger operativsystemet. Farverne opfylder WCAG 2.2 AA (mindst 4,5:1) for
+   tekst og statusfarver i begge temaer.
+   --------------------------------------------------------------------- */
+:root,
+[data-theme="light"],
+[data-theme="system"] {
+    --bg: #f4f7fb;
+    --paper: #ffffff;
+    --nav: #f9fbfe;
+    --line: #e1e7ef;
+    --ink: #17243a;
+    --muted: #5a6a80;
+    --blue: #1263df;
+    --bluebg: #edf4ff;
+    --green: #0f7049;
+    --red: #b3313a;
+    --amber: #875a00;
+    --primary: #1263df;
+    --primary-ink: #ffffff;
+    --danger: #b92e38;
+    --brand: #1769eb;
+    --shadow: 0 2px 6px #24364e08;
+    --overlay: #13243d66;
+    color-scheme: light;
+}
+
+/* Mørkt tema. Samme værdier står i media-reglen for system nedenfor. */
+[data-theme="dark"] {
+    --bg: #111827;
+    --paper: #1e293b;
+    --nav: #182335;
+    --line: #334155;
+    --ink: #e7edf7;
+    --muted: #a0aec0;
+    --blue: #78aaff;
+    --bluebg: #243b5c;
+    --green: #65d5a4;
+    --red: #ff8c90;
+    --amber: #f6cb70;
+    --brand: #78aaff;
+    --shadow: none;
+    --overlay: #000000a0;
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    [data-theme="system"] {
+        --bg: #111827;
+        --paper: #1e293b;
+        --nav: #182335;
+        --line: #334155;
+        --ink: #e7edf7;
+        --muted: #a0aec0;
+        --blue: #78aaff;
+        --bluebg: #243b5c;
+        --green: #65d5a4;
+        --red: #ff8c90;
+        --amber: #f6cb70;
+        --brand: #78aaff;
+        --shadow: none;
+        --overlay: #000000a0;
+        color-scheme: dark;
+    }
+}
+
+/* ---------------------------------------------------------------------
+   2. Grundlæggende
+   --------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font: 14px/1.5 "Segoe UI", system-ui, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+}
+
+a {
+    color: var(--blue);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+
+h1 {
+    font-size: 29px;
+    letter-spacing: -.7px;
+    line-height: 1.2;
+    margin: 0 0 5px;
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0;
+    font-weight: 700;
+}
+
+h3 {
+    font-size: 15px;
+    margin: 0 0 9px;
+}
+
+p {
+    margin: 0 0 10px;
+}
+
+code,
+.mono {
+    font-family: Consolas, "Cascadia Mono", monospace;
+}
+
+svg {
+    flex: none;
+}
+
+/* Ikonerne (Icons.Svg) har ingen width/height. Standardstørrelsen har specificitet 0, så komponenternes egne størrelser vinder. */
+:where(svg) {
+    width: 18px;
+    height: 18px;
+}
+
+/* ---------------------------------------------------------------------
+   3. Tilgængelighed
+   --------------------------------------------------------------------- */
+.skip-link {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 100;
+    background: var(--primary);
+    color: var(--primary-ink);
+    padding: 10px 14px;
+    border-radius: 7px;
+    font-weight: 600;
+}
+
+.skip-link:focus {
+    top: 12px;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+main:focus {
+    outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ---------------------------------------------------------------------
+   4. Ramme: sidebar, arbejdsområde, header og indhold
+   --------------------------------------------------------------------- */
+.sidebar {
+    width: 232px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    background: var(--nav);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 23px 12px;
+    z-index: 3;
+    overflow: auto;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 23px;
+    letter-spacing: -.7px;
+    font-weight: 750;
+    margin: 0 8px 26px;
+    color: var(--ink);
+}
+
+.brand:hover {
+    text-decoration: none;
+}
+
+.brand svg {
+    color: var(--brand);
+    width: 33px;
+    height: 33px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    padding: 16px 10px 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.sidebar-bottom p {
+    margin: 0 0 4px;
+}
+
+.workspace {
+    margin-left: 232px;
+    min-height: 100vh;
+}
+
+.topbar {
+    height: 68px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 28px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.head-title {
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.head-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.head-actions svg {
+    width: 19px;
+    height: 19px;
+}
+
+.content {
+    padding: 25px 28px 40px;
+    max-width: 1800px;
+    margin: auto;
+}
+
+.footnote {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 18px 0 0;
+}
+
+/* ---------------------------------------------------------------------
+   5. Navigation i sidebaren
+   --------------------------------------------------------------------- */
+.nav-label {
+    margin: 14px 12px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    margin: 2px 0;
+    border-radius: 7px;
+    color: var(--ink);
+    font-weight: 550;
+    font-size: 13px;
+}
+
+.nav svg {
+    width: 18px;
+    height: 18px;
+}
+
+.nav:hover {
+    text-decoration: none;
+}
+
+.nav.active {
+    background: var(--primary);
+    color: var(--primary-ink);
+    box-shadow: 0 3px 8px #1263df25;
+}
+
+.nav:hover:not(.active) {
+    background: var(--bluebg);
+}
+
+.nav-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* Knappen, der åbner menuen på mobil. Står i headeren og vises kun under 760 px med JavaScript. */
+.topbar .nav-toggle {
+    display: none;
+}
+
+/* ---------------------------------------------------------------------
+   6. Header: menuer (tema og profil), avatar
+   --------------------------------------------------------------------- */
+.iconbtn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    border-radius: 6px;
+}
+
+.iconbtn:hover {
+    background: var(--bluebg);
+    color: var(--ink);
+}
+
+.iconbtn svg {
+    width: 19px;
+    height: 19px;
+}
+
+.menu {
+    position: relative;
+}
+
+.menu > summary {
+    list-style: none;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 230px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px #12203922;
+    padding: 6px;
+    z-index: 30;
+}
+
+.menu-panel form {
+    margin: 0;
+}
+
+.menu-heading {
+    padding: 8px 10px 6px;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: .4px;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    border-radius: 7px;
+    font-weight: 550;
+    font-size: 13px;
+    text-align: left;
+}
+
+.menu-item:hover {
+    background: var(--bluebg);
+    text-decoration: none;
+}
+
+.menu-item svg {
+    width: 17px;
+    height: 17px;
+}
+
+.menu-item .check {
+    margin-left: auto;
+    color: var(--blue);
+}
+
+.menu-divider {
+    border-top: 1px solid var(--line);
+    margin: 6px 0;
+}
+
+.avatar {
+    background: #216fe7;
+    color: #ffffff;
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex: none;
+}
+
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    padding: 4px 6px;
+}
+
+.profile b {
+    display: block;
+    color: var(--ink);
+}
+
+.profile small {
+    display: block;
+    color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------
+   7. Sidehoved og hjælpeklasser
+   --------------------------------------------------------------------- */
+.page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.page-head p {
+    margin: 0;
+}
+
+.page-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.tiny {
+    font-size: 12px;
+}
+
+.small {
+    font-size: 13px;
+}
+
+.strong {
+    font-weight: 650;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.spread {
+    justify-content: space-between;
+}
+
+.wrap {
+    flex-wrap: wrap;
+}
+
+.stack {
+    display: grid;
+    gap: 16px;
+}
+
+.grid {
+    display: grid;
+    gap: 16px;
+}
+
+.g2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.g3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.g4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.wide {
+    grid-template-columns: 1.6fr 1fr;
+}
+
+.narrow {
+    max-width: 720px;
+}
+
+.danger-text {
+    color: var(--red);
+}
+
+/* ---------------------------------------------------------------------
+   8. Kort og KPI
+   --------------------------------------------------------------------- */
+.card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 18px;
+    min-width: 0;
+}
+
+.card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.card-head a {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.metric {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    min-height: 105px;
+    color: var(--ink);
+}
+
+a.metric:hover {
+    text-decoration: none;
+    border-color: var(--blue);
+}
+
+.metric .symbol {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--bluebg);
+    display: grid;
+    place-items: center;
+    color: var(--blue);
+    flex: none;
+}
+
+.metric .symbol svg {
+    width: 23px;
+    height: 23px;
+}
+
+.metric strong {
+    display: block;
+    font-size: 27px;
+    line-height: 1.2;
+    letter-spacing: -.5px;
+    margin: 3px 0;
+}
+
+.metric small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.metric.green .symbol {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 10%, var(--paper));
+}
+
+.metric.amber .symbol {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 10%, var(--paper));
+}
+
+.metric.red .symbol {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, var(--paper));
+}
+
+/* ---------------------------------------------------------------------
+   9. Knapper
+   --------------------------------------------------------------------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+.btn:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+    text-decoration: none;
+}
+
+.btn.primary {
+    background: var(--primary);
+    color: var(--primary-ink);
+    border-color: var(--primary);
+}
+
+.btn.danger {
+    background: var(--danger);
+    color: #ffffff;
+    border-color: var(--danger);
+}
+
+.btn.primary:hover,
+.btn.danger:hover {
+    filter: brightness(1.08);
+    color: #ffffff;
+}
+
+.btn.small {
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.btn.disabled,
+.btn:disabled {
+    opacity: .55;
+    pointer-events: none;
+}
+
+.actionlink {
+    border: 0;
+    background: none;
+    color: var(--blue);
+    padding: 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------
+   10. Statuschips (km-badge). Teksten bærer betydningen, prikken/ikonet er ekstra.
+   --------------------------------------------------------------------- */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-weight: 650;
+    font-size: 11px;
+    white-space: nowrap;
+    background: var(--bluebg);
+    color: var(--blue);
+}
+
+.tag::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    background: currentColor;
+    border-radius: 50%;
+}
+
+.tag.has-icon::before,
+.tag.plain::before {
+    display: none;
+}
+
+.tag svg {
+    width: 13px;
+    height: 13px;
+}
+
+.tag.green {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 10%, var(--paper));
+}
+
+.tag.red {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, var(--paper));
+}
+
+.tag.amber {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 10%, var(--paper));
+}
+
+.tag.gray {
+    color: var(--muted);
+    background: var(--bg);
+}
+
+.pillcount {
+    margin-left: auto;
+    background: var(--bg);
+    color: var(--muted);
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   11. Tabeller
+   --------------------------------------------------------------------- */
+/* Brede tabeller scroller inden for kortet. position: relative holder også skjult tekst (.visually-hidden) inde i scroll-området. */
+.table-wrap {
+    overflow: auto;
+    position: relative;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+    text-align: left;
+}
+
+th {
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .1px;
+    white-space: nowrap;
+}
+
+th,
+td {
+    padding: 11px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+}
+
+tr:last-child td {
+    border-bottom: 0;
+}
+
+td a {
+    font-weight: 650;
+}
+
+td time {
+    white-space: nowrap;
+}
+
+td small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+td.actions,
+th.actions {
+    text-align: right;
+}
+
+.actions-row {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------------
+   12. Formularer og validering
+   --------------------------------------------------------------------- */
+.toolbar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.toolbar input {
+    width: 250px;
+}
+
+input,
+select,
+textarea {
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 9px 11px;
+    min-width: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--primary);
+    width: 16px;
+    height: 16px;
+    vertical-align: middle;
+    padding: 0;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="number"],
+select,
+textarea {
+    width: 100%;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+input[readonly] {
+    background: var(--bg);
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.field {
+    min-width: 0;
+}
+
+.field .muted {
+    margin-top: 5px;
+    font-weight: 400;
+}
+
+.form-stack {
+    display: grid;
+    gap: 15px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.form-grid .full {
+    grid-column: 1 / -1;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.checkline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 400;
+    margin: 6px 0;
+}
+
+.field-validation-error {
+    display: block;
+    color: var(--red);
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 5px;
+}
+
+.field-validation-valid {
+    display: none;
+}
+
+.input-validation-error {
+    border-color: var(--red);
+}
+
+.validation-summary-valid {
+    display: none;
+}
+
+.validation-summary-errors {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 8%, var(--paper));
+    border: 1px solid color-mix(in srgb, var(--red) 25%, var(--line));
+    border-radius: 7px;
+    padding: 11px 13px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.validation-summary-errors ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+/* ---------------------------------------------------------------------
+   13. Beskeder (km-alert og km-flash)
+   --------------------------------------------------------------------- */
+.notice {
+    background: var(--bluebg);
+    border: 1px solid color-mix(in srgb, var(--blue) 20%, var(--line));
+    border-radius: 7px;
+    padding: 11px 13px;
+    color: var(--blue);
+    font-size: 13px;
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+}
+
+.notice svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin-top: 1px;
+}
+
+.notice > div > :last-child {
+    margin-bottom: 0;
+}
+
+.notice.success {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 8%, var(--paper));
+    border-color: color-mix(in srgb, var(--green) 25%, var(--line));
+}
+
+.notice.warning {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 8%, var(--paper));
+    border-color: color-mix(in srgb, var(--amber) 25%, var(--line));
+}
+
+.notice.danger {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 8%, var(--paper));
+    border-color: color-mix(in srgb, var(--red) 25%, var(--line));
+}
+
+.flash {
+    margin-bottom: 16px;
+}
+
+/* ---------------------------------------------------------------------
+   14. Faner (km-tabs)
+   --------------------------------------------------------------------- */
+.tabs {
+    display: flex;
+    gap: 22px;
+    border-bottom: 1px solid var(--line);
+    margin: 0 0 20px;
+    overflow: auto;
+}
+
+.tab {
+    padding: 11px 2px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tab:hover {
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.tab.active {
+    border-color: var(--blue);
+    color: var(--blue);
+}
+
+/* ---------------------------------------------------------------------
+   15. Dialoger (km-confirm bruger det indbyggede <dialog>)
+   --------------------------------------------------------------------- */
+dialog.dialog {
+    padding: 0;
+    width: min(620px, calc(100% - 32px));
+    max-height: 92vh;
+    overflow: auto;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    box-shadow: 0 20px 70px #12203944;
+    text-align: left;
+}
+
+dialog.dialog::backdrop {
+    background: var(--overlay);
+    backdrop-filter: blur(2px);
+}
+
+.dialog-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+}
+
+.dialog-head h2 {
+    font-size: 19px;
+}
+
+.dialog-content {
+    padding: 20px 22px;
+    display: grid;
+    gap: 15px;
+}
+
+.dialog-foot {
+    padding: 14px 22px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* ---------------------------------------------------------------------
+   16. Standardtilstande (km-state)
+   --------------------------------------------------------------------- */
+.state {
+    padding: 34px 20px;
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+}
+
+.state h2 {
+    font-size: 17px;
+}
+
+.state-text {
+    color: var(--muted);
+    max-width: 540px;
+}
+
+.state-text p:last-child {
+    margin-bottom: 0;
+}
+
+.state-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: var(--bluebg);
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+}
+
+.state-icon svg {
+    width: 26px;
+    height: 26px;
+}
+
+.state-denied .state-icon,
+.state-error .state-icon {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, var(--paper));
+}
+
+.state-stale .state-icon,
+.state-not-configured .state-icon {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 10%, var(--paper));
+}
+
+.state-loading .state-icon svg {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.empty {
+    padding: 25px;
+    text-align: center;
+    color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------
+   17. Paging (km-pager)
+   --------------------------------------------------------------------- */
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+/* ---------------------------------------------------------------------
+   18. Engangsvisning af hemmeligheder (km-secret-once)
+   --------------------------------------------------------------------- */
+.secret-once {
+    display: grid;
+    gap: 10px;
+}
+
+.secret-once label {
+    margin: 4px 0 0;
+}
+
+.secret-field {
+    display: flex;
+    gap: 8px;
+}
+
+.secret-field input {
+    flex: 1;
+    font-size: 13px;
+}
+
+/* ---------------------------------------------------------------------
+   19. Lister, nøgle/værdi, kode, tidslinjer og grafer (fra prototypen)
+   --------------------------------------------------------------------- */
+.event {
+    display: flex;
+    gap: 11px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    align-items: flex-start;
+}
+
+.event:last-child {
+    border: 0;
+}
+
+.event .dot {
+    width: 8px;
+    height: 8px;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: var(--blue);
+    flex: none;
+}
+
+.event .dot.red {
+    background: var(--red);
+}
+
+.event .dot.amber {
+    background: var(--amber);
+}
+
+.event .dot.green {
+    background: var(--green);
+}
+
+.event .body {
+    flex: 1;
+    min-width: 0;
+}
+
+.kv {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 20px;
+}
+
+.kv > div {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.kv small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 3px;
+}
+
+.code {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 12px;
+    font: 12px/1.6 Consolas, "Cascadia Mono", monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 230px;
+    overflow: auto;
+}
+
+.big-number {
+    font-size: 27px;
+    font-weight: 700;
+    margin-bottom: 7px;
+}
+
+.timeline {
+    display: flex;
+    gap: 3px;
+    flex: 1;
+}
+
+.tick {
+    height: 19px;
+    border-radius: 3px;
+    background: #31a779;
+    flex: 1;
+}
+
+.tick.bad {
+    background: #d85c62;
+}
+
+.tick.warn {
+    background: #e5b34d;
+}
+
+.tick.unknown {
+    background: #b3bfce;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.status-row .label {
+    width: 135px;
+    font-size: 12px;
+}
+
+.progress {
+    height: 7px;
+    background: var(--bg);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.progress > i {
+    display: block;
+    height: 100%;
+    background: #347ee8;
+}
+
+.chart {
+    width: 100%;
+    height: auto;
+    max-height: 160px;
+    display: block;
+}
+
+.chart text {
+    fill: var(--muted);
+    font-size: 10px;
+}
+
+.chart .gridline {
+    stroke: var(--line);
+    stroke-width: 1;
+}
+
+.chart .line {
+    stroke: #2174e8;
+    stroke-width: 2.5;
+    fill: none;
+}
+
+.chart .area {
+    fill: color-mix(in srgb, #2174e8 15%, transparent);
+}
+
+.chart .bar {
+    fill: #4c95ee;
+}
+
+.divider {
+    border-top: 1px solid var(--line);
+    margin: 3px 0;
+}
+
+/* ---------------------------------------------------------------------
+   20. Login og andre sider uden for appens ramme
+   --------------------------------------------------------------------- */
+.auth-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 32px 16px;
+}
+
+.auth-box {
+    width: min(440px, 100%);
+}
+
+.auth-brand {
+    justify-content: center;
+    font-size: 26px;
+    margin: 0 0 22px;
+}
+
+.auth-card {
+    padding: 26px;
+}
+
+.auth-card h1 {
+    font-size: 22px;
+    letter-spacing: -.3px;
+}
+
+.auth-foot {
+    text-align: center;
+    margin-top: 16px;
+}
+
+/* ---------------------------------------------------------------------
+   21. Responsivt layout (1600, 1280 og 390 px er testet)
+   --------------------------------------------------------------------- */
+@media (max-width: 1050px) {
+    .sidebar {
+        width: 190px;
+    }
+
+    .workspace {
+        margin-left: 190px;
+    }
+
+    .g4 {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .g3,
+    .wide {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .workspace {
+        margin: 0;
+    }
+
+    .topbar {
+        padding: 0 12px;
+    }
+
+    .profile .profile-text {
+        display: none;
+    }
+
+    .content {
+        padding: 16px;
+    }
+
+    .g2,
+    .g3,
+    .g4,
+    .wide,
+    .form-grid,
+    .kv {
+        grid-template-columns: 1fr;
+    }
+
+    .page-head {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .tabs {
+        gap: 14px;
+    }
+
+    .toolbar input {
+        width: 100%;
+    }
+
+    /* Uden JavaScript står menuen øverst. Med JavaScript glider den ind fra venstre. */
+    html:not(.js) .sidebar {
+        position: static;
+        width: auto;
+        max-height: 260px;
+    }
+
+    html.js .sidebar {
+        width: 264px;
+        transform: translateX(-100%);
+        transition: transform .2s ease;
+        box-shadow: 0 0 40px #12203944;
+        visibility: hidden;
+    }
+
+    html.js body.nav-open .sidebar {
+        transform: none;
+        visibility: visible;
+    }
+
+    html.js body.nav-open::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: var(--overlay);
+        z-index: 2;
+    }
+
+    html.js .topbar .nav-toggle {
+        display: grid;
+    }
+}

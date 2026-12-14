@@ -1,0 +1,23 @@
+using keymaster.Infrastructure.Authentication;
+
+namespace keymaster.Infrastructure.Navigation;
+
+/// <summary>
+/// Sidebarens menu. Et punkt tilføjes i det step, der laver funktionen, og vises kun for brugere, der opfylder punktets policy.
+/// Sektioner uden synlige punkter vises ikke.
+/// </summary>
+public static class NavigationMenu
+{
+    public static readonly NavigationSection[] Sections =
+    [
+        new("Arbejdsområde",
+        [
+            new("Dashboard", "Home", "Index", "home", null, ["Home"])
+        ]),
+        new("Drift", []),
+        new("System",
+        [
+            new("Brugere", "Users", "Index", "users", AuthorizationPolicies.AdminOnly, ["Users"])
+        ])
+    ];
+}

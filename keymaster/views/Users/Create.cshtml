@@ -2,24 +2,38 @@
 @{
     ViewData["Title"] = "Opret bruger";
 }
-<h1>@ViewData["Title"]</h1>
-<form asp-action="Create" method="post">
-    <div asp-validation-summary="ModelOnly"></div>
+<km-page-header title="Opret bruger" description="Brugeren logger ind med brugernavn og adgangskode. Giv adgangskoden til brugeren ad en sikker vej." />
 
-    <label asp-for="UserName"></label>
-    <input asp-for="UserName" autocomplete="off" />
-    <span asp-validation-for="UserName"></span>
+<section class="card narrow">
+    <form asp-action="Create" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
 
-    <label asp-for="DisplayName"></label>
-    <input asp-for="DisplayName" />
-    <span asp-validation-for="DisplayName"></span>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="UserName"></label>
+                <input asp-for="UserName" autocomplete="off" spellcheck="false" />
+                <span asp-validation-for="UserName"></span>
+            </div>
 
-    <label asp-for="Password"></label>
-    <input asp-for="Password" autocomplete="new-password" />
-    <span asp-validation-for="Password"></span>
+            <div class="field">
+                <label asp-for="DisplayName"></label>
+                <input asp-for="DisplayName" autocomplete="off" />
+                <span asp-validation-for="DisplayName"></span>
+            </div>
 
-    <label><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+            <div class="field full">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" autocomplete="new-password" />
+                <span asp-validation-for="Password"></span>
+                <p class="muted tiny">Mindst 12 tegn.</p>
+            </div>
+        </div>
 
-    <button type="submit">Opret</button>
-    <a asp-action="Index">Annullér</a>
-</form>
+        <label class="checkline"><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Opret</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

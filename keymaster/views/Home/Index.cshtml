@@ -1,5 +1,10 @@
 @{
-    ViewData["Title"] = "Forside";
+    ViewData["Title"] = "Dashboard";
 }
-<h1>KeyMaster</h1>
-<p>Velkommen, @User.FindFirst(UserClaimTypes.DisplayName)?.Value.</p>
+<km-page-header title="Dashboard" description="Overblik over services, API-nøgler og drift." />
+
+<section class="card">
+    <km-state kind="empty" title="Ingen services endnu" icon="server">
+        <p>Når der er registreret services, viser dashboardet deres status, nøgler, der snart udløber, og åbne alarmer.</p>
+    </km-state>
+</section>

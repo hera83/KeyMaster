@@ -1,0 +1,17 @@
+@model keymaster.ViewModels.Shared.NavigationViewModel
+<nav aria-label="Hovedmenu">
+    @foreach (var group in Model.Sections)
+    {
+        var headingId = "nav-" + group.Title.ToLowerInvariant().Replace(" ", "-").Replace("å", "aa").Replace("æ", "ae").Replace("ø", "oe");
+        <div class="nav-label" id="@headingId">@group.Title</div>
+        <ul class="nav-list" aria-labelledby="@headingId">
+            @foreach (var item in group.Items)
+            {
+                <li>
+                    <a class="nav@(item.IsActive ? " active" : "")" asp-controller="@item.Controller" asp-action="@item.Action"
+                       aria-current="@(item.IsActive ? "page" : null)"><km-icon name="@item.Icon" />@item.Title</a>
+                </li>
+            }
+        </ul>
+    }
+</nav>

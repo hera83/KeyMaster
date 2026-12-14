@@ -2,20 +2,28 @@
 @{
     ViewData["Title"] = "Log ind";
 }
-<h1>Log ind</h1>
-<form asp-action="Login" method="post">
-    <div asp-validation-summary="ModelOnly"></div>
-    <input asp-for="ReturnUrl" type="hidden" />
+<section class="card auth-card">
+    <h1>Log ind på KeyMaster</h1>
+    <p class="muted">Administration af API-nøgler og overvågning af services.</p>
+    <form asp-action="Login" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
 
-    <label asp-for="UserName"></label>
-    <input asp-for="UserName" autocomplete="username" />
-    <span asp-validation-for="UserName"></span>
+        <div class="field">
+            <label asp-for="UserName"></label>
+            <input asp-for="UserName" autocomplete="username" autofocus />
+            <span asp-validation-for="UserName"></span>
+        </div>
 
-    <label asp-for="Password"></label>
-    <input asp-for="Password" autocomplete="current-password" />
-    <span asp-validation-for="Password"></span>
+        <div class="field">
+            <label asp-for="Password"></label>
+            <input asp-for="Password" autocomplete="current-password" />
+            <span asp-validation-for="Password"></span>
+        </div>
 
-    <label><input asp-for="RememberMe" /> @Html.DisplayNameFor(m => m.RememberMe)</label>
+        <label class="checkline"><input asp-for="RememberMe" /> @Html.DisplayNameFor(m => m.RememberMe)</label>
 
-    <button type="submit">Log ind</button>
-</form>
+        <button type="submit" class="btn primary">Log ind</button>
+    </form>
+</section>
+<p class="auth-foot muted tiny">Kontakt en administrator, hvis du har glemt din adgangskode.</p>

@@ -1,3 +1,4 @@
+using keymaster.Extensions;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Repositories.Users.Interfaces;
 using keymaster.ViewModels.Account;
@@ -68,6 +69,7 @@ public class AccountController(IUserRepository userRepository) : Controller
 
         // Ny security stamp: log ind igen, så cookien stadig er gyldig.
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, UserPrincipalFactory.Create(user));
+        TempData.SetSuccess("Din adgangskode er ændret.");
         return RedirectToAction(nameof(HomeController.Index), "Home");
     }
 }

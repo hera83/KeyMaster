@@ -4,6 +4,7 @@ using keymaster.Data.Seeds;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.ErrorHandling;
 using keymaster.Infrastructure.Logging;
+using keymaster.Infrastructure.Time;
 using keymaster.Repositories.Health;
 using keymaster.Repositories.Health.Interfaces;
 using keymaster.Repositories.Logs;
@@ -56,6 +57,9 @@ builder.Services.AddHttpClient();
 
 // Tid: forretningslogik bruger TimeProvider, så testene kan styre tiden.
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Visning af tidspunkter i KeyMaster:TimeZone (standard Europe/Copenhagen). Alt gemmes i UTC.
+builder.Services.AddSingleton<DisplayTimeZone>();
 
 // app.db (dbcontext.md). Data Source er relativ i appsettings og gøres absolut ud fra ContentRootPath.
 var appDb = new SqliteConnectionStringBuilder(builder.Configuration.GetConnectionString("Default") ?? "Data Source=app_dbs/app.db");

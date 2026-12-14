@@ -1,31 +1,98 @@
+@inject IWebHostEnvironment Environment
+@{
+    var theme = ThemePreference.FromRequest(Context.Request);
+    var title = ViewData["Title"] as string ?? "KeyMaster";
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var displayName = User.FindFirst(UserClaimTypes.DisplayName)?.Value ?? User.Identity?.Name ?? string.Empty;
+    var roleName = User.IsInRole(UserClaimTypes.AdminRole) ? "Administrator" : "Bruger";
+    var returnUrl = Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
+}
 <!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-theme="@theme">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] – KeyMaster</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>@title – KeyMaster</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/site.js" asp-append-version="true"></script>
 </head>
-<body>
-    <header>
-        <nav>
-            <a asp-controller="Home" asp-action="Index">KeyMaster</a>
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                @if (User.IsInRole(UserClaimTypes.AdminRole))
-                {
-                    <a asp-controller="Users" asp-action="Index">Brugere</a>
-                }
-                <a asp-controller="Account" asp-action="ChangePassword">@User.FindFirst(UserClaimTypes.DisplayName)?.Value</a>
-                <form asp-controller="Account" asp-action="Logout" method="post">
-                    <button type="submit">Log ud</button>
-                </form>
-            }
-        </nav>
-    </header>
-    <main>
-        @RenderBody()
-    </main>
-    @await RenderSectionAsync("Scripts", required: false)
-</body>
+@if (isAuthenticated)
+{
+    <body>
+        <a class="skip-link" href="#main">Spring til indhold</a>
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index"><km-icon name="key" />KeyMaster</a>
+            @await Component.InvokeAsync("Navigation")
+            <div class="sidebar-bottom">
+                <p><span class="tag gray plain">Miljø: @Environment.EnvironmentName</span></p>
+                <p>KeyMaster v1</p>
+            </div>
+        </aside>
+        <div class="workspace">
+            <header class="topbar">
+                <div class="head-title">
+                    <button type="button" class="iconbtn nav-toggle" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Vis menu"><km-icon name="menu" /></button>
+                    <span>@title</span>
+                </div>
+                <div class="head-actions">
+                    <details class="menu" data-menu="theme">
+                        <summary class="iconbtn" aria-label="Tema: @ThemePreference.DisplayName(theme)" title="Tema"><km-icon name="@ThemePreference.Icon(theme)" /></summary>
+                        <div class="menu-panel">
+                            <div class="menu-heading">Tema</div>
+                            <form asp-controller="Theme" asp-action="Set" method="post">
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                @foreach (var option in ThemePreference.All)
+                                {
+                                    <button type="submit" name="theme" value="@option" class="menu-item" aria-pressed="@(option == theme ? "true" : "false")">
+                                        <km-icon name="@ThemePreference.Icon(option)" />@ThemePreference.DisplayName(option)
+                                        @if (option == theme)
+                                        {
+                                            <km-icon name="check" class="check" />
+                                        }
+                                    </button>
+                                }
+                            </form>
+                        </div>
+                    </details>
+                    <details class="menu" data-menu="profile">
+                        <summary class="profile">
+                            <span class="visually-hidden">Profilmenu: @displayName</span>
+                            <span class="avatar" aria-hidden="true">@displayName.Initials()</span>
+                            <span class="profile-text" aria-hidden="true"><b>@displayName</b><small>@roleName</small></span>
+                            <km-icon name="chevron" />
+                        </summary>
+                        <div class="menu-panel">
+                            <div class="menu-heading">@displayName · @roleName</div>
+                            <a class="menu-item" asp-controller="Account" asp-action="ChangePassword"><km-icon name="lock" />Skift adgangskode</a>
+                            <div class="menu-divider"></div>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button type="submit" class="menu-item"><km-icon name="logout" />Log ud</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </header>
+            <main id="main" class="content" tabindex="-1">
+                <km-flash />
+                @RenderBody()
+            </main>
+        </div>
+        @await RenderSectionAsync("Scripts", required: false)
+    </body>
+}
+else
+{
+    <body class="auth">
+        <a class="skip-link" href="#main">Spring til indhold</a>
+        <main id="main" class="auth-shell" tabindex="-1">
+            <div class="auth-box">
+                <div class="brand auth-brand"><km-icon name="key" />KeyMaster</div>
+                <km-flash />
+                @RenderBody()
+            </div>
+        </main>
+        @await RenderSectionAsync("Scripts", required: false)
+    </body>
+}
 </html>

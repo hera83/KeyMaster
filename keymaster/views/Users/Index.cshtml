@@ -2,39 +2,80 @@
 @{
     ViewData["Title"] = "Brugere";
 }
-<h1>@ViewData["Title"]</h1>
-<p><a asp-action="Create">Opret bruger</a></p>
-<table>
-    <thead>
-        <tr>
-            <th>Brugernavn</th>
-            <th>Visningsnavn</th>
-            <th>Administrator</th>
-            <th>Aktiv</th>
-            <th>Sidste login</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var user in Model.Users)
-        {
-            <tr>
-                <td>@user.UserName</td>
-                <td>@user.DisplayName</td>
-                <td>@(user.IsAdmin ? "Ja" : "Nej")</td>
-                <td>@(user.IsActive ? "Ja" : "Nej")</td>
-                <td>@(user.LastLoginAt?.ToLocalTime().ToString("g") ?? "Aldrig")</td>
-                <td>
-                    <a asp-action="Edit" asp-route-id="@user.Id">Ret</a>
-                    <a asp-action="ResetPassword" asp-route-id="@user.Id">Ny adgangskode</a>
-                    @if (!user.IsCurrentUser)
+<km-page-header title="Brugere" description="Personer, der kan logge ind i KeyMaster, og deres rettigheder.">
+    <a class="btn primary" asp-action="Create"><km-icon name="plus" />Opret bruger</a>
+</km-page-header>
+
+<section class="card">
+    @if (Model.Users.Count == 0)
+    {
+        <km-state kind="empty" title="Ingen brugere" icon="users" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Brugere</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Bruger</th>
+                        <th scope="col">Rolle</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Sidste login</th>
+                        <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
                     {
-                        <form asp-action="Delete" asp-route-id="@user.Id" method="post">
-                            <button type="submit">Slet</button>
-                        </form>
+                        <tr>
+                            <td>
+                                <span class="strong">@user.DisplayName</span>@if (user.IsCurrentUser)
+                                {
+                                    <span class="muted"> (dig)</span>
+                                }
+                                <small class="mono">@user.UserName</small>
+                            </td>
+                            <td>
+                                @if (user.IsAdmin)
+                                {
+                                    <km-badge tone="blue">Administrator</km-badge>
+                                }
+                                else
+                                {
+                                    <km-badge tone="gray">Bruger</km-badge>
+                                }
+                            </td>
+                            <td>
+                                @if (user.IsActive)
+                                {
+                                    <km-badge tone="green">Aktiv</km-badge>
+                                }
+                                else
+                                {
+                                    <km-badge tone="gray">Deaktiveret</km-badge>
+                                }
+                            </td>
+                            <td><km-time value="@user.LastLoginAt" fallback="Aldrig" /></td>
+                            <td class="actions">
+                                <div class="actions-row">
+                                    <a class="btn small" asp-action="Edit" asp-route-id="@user.Id"><km-icon name="edit" />Ret</a>
+                                    <a class="btn small" asp-action="ResetPassword" asp-route-id="@user.Id"><km-icon name="lock" />Ny adgangskode</a>
+                                    @if (!user.IsCurrentUser)
+                                    {
+                                        <km-confirm action="@Url.Action("Delete", new { id = user.Id })"
+                                                    button-text="Slet" button-icon="trash" button-class="btn small"
+                                                    title="Slet bruger"
+                                                    consequence="@($"Brugeren {user.UserName} slettes permanent og bliver logget ud med det samme. Det kan ikke fortrydes.")"
+                                                    confirm-text="Slet bruger"
+                                                    confirm-value="@user.UserName" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
                     }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
