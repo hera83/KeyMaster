@@ -137,6 +137,7 @@ public class MonitorCheckRepository(KeyMasterDbContext dbContext) : IMonitorChec
                 .SetProperty(c => c.LastDurationMs, record ? dto.DurationMs : null)
                 .SetProperty(c => c.LastSuccessAt, c => isUp ? successAt : c.LastSuccessAt)
                 .SetProperty(c => c.ConsecutiveFailures, c => isUp ? 0 : isDown ? c.ConsecutiveFailures + 1 : c.ConsecutiveFailures)
+                .SetProperty(c => c.ConsecutiveSuccesses, c => isUp ? c.ConsecutiveSuccesses + 1 : isDown ? 0 : c.ConsecutiveSuccesses)
                 .SetProperty(c => c.CertificateNotAfter, c => certificateNotAfter ?? c.CertificateNotAfter)
                 .SetProperty(c => c.NextRunAt, dto.NextRunAt)
                 .SetProperty(c => c.LeaseOwner, (string?)null)

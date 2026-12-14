@@ -1,0 +1,64 @@
+@model keymaster.ViewModels.AlarmRules.AlarmRuleFormViewModel
+@using keymaster.Data.Models
+<div class="form-grid">
+    <div class="field">
+        <label asp-for="Priority"></label>
+        <select asp-for="Priority">
+            @foreach (var option in Model.PriorityOptions)
+            {
+                <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+            }
+        </select>
+        <span asp-validation-for="Priority"></span>
+    </div>
+    @if (Model.EventType is AlarmEventType.EndpointDown or AlarmEventType.MasterKeyRejected or AlarmEventType.SyncFailing)
+    {
+        <div class="field">
+            <label asp-for="FailureThreshold"></label>
+            <input asp-for="FailureThreshold" type="number" min="1" max="20" />
+            <span asp-validation-for="FailureThreshold"></span>
+            <p class="muted tiny">En enkelt kortvarig fejl åbner ingen hændelse, før grænsen er nået.</p>
+        </div>
+    }
+    else
+    {
+        <input type="hidden" asp-for="FailureThreshold" />
+    }
+    @if (Model.EventType != AlarmEventType.MonitoringNotRunning)
+    {
+        <div class="field">
+            <label asp-for="RecoveryThreshold"></label>
+            <input asp-for="RecoveryThreshold" type="number" min="1" max="20" />
+            <span asp-validation-for="RecoveryThreshold"></span>
+            <p class="muted tiny">Så mange vellykkede målinger i træk lukker hændelsen automatisk.</p>
+        </div>
+    }
+    else
+    {
+        <input type="hidden" asp-for="RecoveryThreshold" />
+    }
+    @if (Model.EventType == AlarmEventType.CertificateExpiring)
+    {
+        <div class="field">
+            <label asp-for="ThresholdDays"></label>
+            <input asp-for="ThresholdDays" type="number" min="1" max="90" />
+            <span asp-validation-for="ThresholdDays"></span>
+        </div>
+    }
+    <div class="field">
+        <label asp-for="EscalateAfterMinutes"></label>
+        <input asp-for="EscalateAfterMinutes" type="number" min="5" max="1440" />
+        <span asp-validation-for="EscalateAfterMinutes"></span>
+        <p class="muted tiny">Tomt felt: ingen eskalering. Eskaleringen stopper, når hændelsen er kvitteret.</p>
+    </div>
+    <div class="field full">
+        <label asp-for="Recipients"></label>
+        <input asp-for="Recipients" autocomplete="off" placeholder="drift@example.com; vagt@example.com" />
+        <span asp-validation-for="Recipients"></span>
+        <p class="muted tiny">E-mails adskilt af semikolon eller komma, højst 20. Tomt felt: standardmodtagerne.</p>
+    </div>
+    <div class="field full">
+        <label class="checkline"><input asp-for="Enabled" /> @Html.DisplayNameFor(m => m.Enabled)</label>
+        <p class="muted tiny">En slået-fra regel åbner ingen nye hændelser og sender ingen notifikationer.</p>
+    </div>
+</div>

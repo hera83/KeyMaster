@@ -15,7 +15,7 @@
 | `GetByServicesAsync(IReadOnlyCollection<Guid> serviceIds)` | Kontrollerne for flere services. |
 | `GetDueIdsAsync(DateTime now, int limit)` | Kontroller, der skal køre: slået til, servicen er aktiv, forfalden og uden gyldig lease. |
 | `TryClaimAsync(Guid id, string owner, DateTime now, DateTime leaseUntil, bool ignoreSchedule)` | Tager leasen atomisk (ExecuteUpdate). `ignoreSchedule` bruges af Kør test nu. |
-| `CompleteAsync(Guid id, string owner, CompleteMonitorCheckDto dto)` | Gemmer resultatet, næste kørsel og målingen og slipper leasen i én transaktion, kun hvis `owner` stadig har leasen. `false`, hvis leasen er tabt. |
+| `CompleteAsync(Guid id, string owner, CompleteMonitorCheckDto dto)` | Gemmer resultatet, næste kørsel og målingen og slipper leasen i én transaktion, kun hvis `owner` stadig har leasen. `false`, hvis leasen er tabt. Tæller `ConsecutiveFailures` op ved fejl og `ConsecutiveSuccesses` op ved Online og Forringet, og nulstiller den anden. Alarmerne bygger på de to tællere. |
 | `ReleaseAsync(Guid id, string owner)` | Slipper leasen uden at gemme noget. |
 | `UpdateSettingsAsync(Guid id, MonitorCheckSettingsDto dto, DateTime? nextRunAt)` | Gemmer Kontrolindstillinger og evt. ny næste kørsel. |
 | `GetRecentResultsAsync(Guid serviceId, MonitorCheckKind? kind, int count)` | De seneste målinger (højst 500), nyeste først. |

@@ -7,6 +7,7 @@ public class McpCatalogSnapshotDto
     public Guid ServiceId { get; set; }
     public DateTime DiscoveredAt { get; set; }
     public DateTime LastSeenAt { get; set; }
+    public int SeenCount { get; set; }
     public string Hash { get; set; } = string.Empty;
     public int ToolCount { get; set; }
     public int PromptCount { get; set; }

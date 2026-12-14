@@ -29,6 +29,7 @@ public static class MonitorCheckMapper
         LastDurationMs = x.LastDurationMs,
         LastSuccessAt = x.LastSuccessAt,
         ConsecutiveFailures = x.ConsecutiveFailures,
+        ConsecutiveSuccesses = x.ConsecutiveSuccesses,
         CertificateNotAfter = x.CertificateNotAfter
     };
 

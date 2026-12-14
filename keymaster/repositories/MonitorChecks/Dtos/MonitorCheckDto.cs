@@ -25,5 +25,6 @@ public class MonitorCheckDto
     public long? LastDurationMs { get; set; }
     public DateTime? LastSuccessAt { get; set; }
     public int ConsecutiveFailures { get; set; }
+    public int ConsecutiveSuccesses { get; set; }
     public DateTime? CertificateNotAfter { get; set; }
 }

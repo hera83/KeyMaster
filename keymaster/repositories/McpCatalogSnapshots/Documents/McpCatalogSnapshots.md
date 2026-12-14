@@ -9,7 +9,8 @@
 | Metode | Beskrivelse |
 |---|---|
 | `GetLatestAsync(Guid serviceId)` | Det seneste komplette katalog, eller `null`. |
-| `TouchAsync(Guid snapshotId, DateTime seenAt)` | Kataloget blev set igen med samme hash: opdaterer `LastSeenAt`. |
+| `TouchAsync(Guid snapshotId, DateTime seenAt)` | Kataloget blev set igen med samme hash: opdaterer `LastSeenAt` og tæller `SeenCount` op (antal hentninger i træk med samme katalog). |
+| `GetLatestStatesAsync(IReadOnlyCollection<Guid> serviceIds)` | Det seneste katalog pr. service uden indhold (id, tid og `SeenCount`) med dets ændringer med alvoren Advarsel. Bruges af alarmen MCP-katalog ændret. |
 | `AddAsync(CreateMcpCatalogSnapshotDto snapshot, Guid? previousSnapshotId, changes)` | Gemmer kataloget og ændringerne i én transaktion og sletter kataloger ud over de seneste 20 for servicen. Uden forrige katalog gemmes ingen ændringer. |
 | `GetChangesAsync(Guid serviceId, int take)` | Ændringerne, nyeste først (højst 500). |
 | `CountChangesSinceAsync(Guid serviceId, DateTime since)` | Antal ændringer siden tidspunktet. |

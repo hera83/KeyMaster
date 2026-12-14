@@ -4,6 +4,7 @@ using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Workers;
+using keymaster.Managers.Incidents.Interfaces;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Monitoring.Interfaces;
@@ -26,6 +27,7 @@ public class ServicesController(
     IServiceManager serviceManager,
     IKeySyncManager keySyncManager,
     IMonitoringManager monitoringManager,
+    IIncidentManager incidentManager,
     WorkerSettings workerSettings,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
@@ -73,6 +75,20 @@ public class ServicesController(
         var overview = await keySyncManager.GetOverviewAsync(id, RecentSyncRuns, cancellationToken);
         var canManageKeys = (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.KeyManagement)).Succeeded;
         return View(service!.ToKeyControllerServicesViewModel(overview, await CanManageAsync(), canManageKeys, workerSettings.SyncInterval));
+    }
+
+    /// <summary>Fanen Historik: hændelser, synkroniseringer og handlinger i revisionsloggen for servicen, nyeste først.</summary>
+    [HttpGet]
+    public async Task<IActionResult> History(Guid id, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var entries = await incidentManager.GetServiceHistoryAsync(id, cancellationToken);
+        return View(service!.ToHistoryServicesViewModel(entries, await CanManageAsync()));
     }
 
     /// <summary>

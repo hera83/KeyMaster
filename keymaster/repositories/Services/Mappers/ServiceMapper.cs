@@ -28,6 +28,8 @@ public static class ServiceMapper
         KeysSyncedAt = x.KeysSyncedAt,
         KeysSyncAttemptedAt = x.KeysSyncAttemptedAt,
         KeysStale = x.KeysStale,
+        KeysSyncFailures = x.KeysSyncFailures,
+        KeysSyncSuccesses = x.KeysSyncSuccesses,
         KeyControllerTest = x.KeyControllerTestedAt == null ? null : new KeyControllerTestDto
         {
             TestedAt = x.KeyControllerTestedAt.Value,

@@ -1,0 +1,125 @@
+@model keymaster.ViewModels.Alarms.IndexAlarmsViewModel
+@{
+    ViewData["Title"] = "Alarmer";
+}
+<km-page-header title="Alarmer" description="Hændelser fra overvågningen. Samtidige fejl på samme service samles i én hændelse, som lukkes, når endpoints er raske igen.">
+    <a class="btn" asp-controller="Maintenance" asp-action="Index"><km-icon name="clock" />Vedligeholdelse</a>
+    @if (Model.IsAdmin)
+    {
+        <a class="btn" asp-controller="AlarmRules" asp-action="Index"><km-icon name="settings" />Alarmregler</a>
+    }
+</km-page-header>
+
+<div class="stack">
+    <div class="grid g3">
+        @foreach (var kpi in Model.Kpis)
+        {
+            <km-kpi label="@kpi.Label" value="@kpi.Value" detail="@kpi.Detail" icon="@kpi.Icon" tone="@kpi.Tone" href="@Url.Action("Index", new { status = kpi.StatusFilter })" />
+        }
+    </div>
+
+    <section class="card">
+        <km-filter-bar label="Filtrér hændelser" class="labeled">
+            <div class="toolbar-field">
+                <label for="alarms-q">Søg</label>
+                <input type="search" id="alarms-q" name="q" value="@Model.Q" placeholder="ID, titel eller service…" />
+            </div>
+            <div class="toolbar-field">
+                <label for="alarms-status">Status</label>
+                <select id="alarms-status" name="status">
+                    @foreach (var option in Model.StatusOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-field">
+                <label for="alarms-type">Hændelse</label>
+                <select id="alarms-type" name="type">
+                    <option value="">Alle hændelser</option>
+                    @foreach (var option in Model.EventTypeOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-field">
+                <label for="alarms-environment">Miljø</label>
+                <select id="alarms-environment" name="environment">
+                    <option value="">Alle miljøer</option>
+                    @foreach (var option in Model.EnvironmentOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-actions">
+                <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+                @if (Model.HasFilter)
+                {
+                    <a class="btn" asp-action="Index">Nulstil</a>
+                }
+            </div>
+        </km-filter-bar>
+
+        @if (Model.Items.Count == 0)
+        {
+            @if (Model.HasFilter)
+            {
+                <km-state kind="empty" title="Ingen hændelser passer til filteret" icon="search" />
+            }
+            else
+            {
+                <km-state kind="empty" title="Ingen aktive hændelser" icon="check">
+                    Alle overvågede services er raske. En hændelse åbnes, når et endpoint fejler det antal gange i træk, alarmreglen kræver.
+                </km-state>
+            }
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Hændelser</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Hændelse</th>
+                            <th scope="col">Prioritet</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Tid</th>
+                            <th scope="col" class="actions"><span class="visually-hidden">Detaljer</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="mono">@item.NumberText</td>
+                                <td>
+                                    <a class="strong" asp-action="Details" asp-route-id="@item.Id">@item.Title</a>
+                                    <div class="muted small">@item.Summary</div>
+                                    @if (item.InMaintenance)
+                                    {
+                                        <km-badge tone="gray" icon="clock">Vedligeholdelse</km-badge>
+                                    }
+                                </td>
+                                <td><km-badge tone="@item.PriorityTone">@item.PriorityText</km-badge></td>
+                                <td><km-badge tone="@item.StatusTone">@item.StatusText</km-badge></td>
+                                <td>
+                                    <km-time value="@item.OpenedAt" />
+                                    @if (item.ResolvedAt is not null)
+                                    {
+                                        <div class="muted small">Løst <km-time value="@item.ResolvedAt" /></div>
+                                    }
+                                </td>
+                                <td class="actions"><a class="btn small" asp-action="Details" asp-route-id="@item.Id" aria-label="Detaljer for @item.NumberText">Detaljer</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+        }
+    </section>
+</div>
+<p class="footnote">Prioriteten og antal fejl i træk kommer fra alarmreglerne. Under vedligeholdelse fortsætter målingerne, men notifikationerne undertrykkes.</p>

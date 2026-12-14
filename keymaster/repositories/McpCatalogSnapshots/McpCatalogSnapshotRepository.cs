@@ -23,7 +23,44 @@ public class McpCatalogSnapshotRepository(KeyMasterDbContext dbContext) : IMcpCa
 
     public async Task<bool> TouchAsync(Guid snapshotId, DateTime seenAt, CancellationToken cancellationToken = default) =>
         await dbContext.McpCatalogSnapshots.Where(x => x.Id == snapshotId)
-            .ExecuteUpdateAsync(x => x.SetProperty(s => s.LastSeenAt, seenAt), cancellationToken) > 0;
+            .ExecuteUpdateAsync(x => x
+                .SetProperty(s => s.LastSeenAt, seenAt)
+                .SetProperty(s => s.SeenCount, s => s.SeenCount + 1), cancellationToken) > 0;
+
+    public async Task<List<McpCatalogStateDto>> GetLatestStatesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken cancellationToken = default)
+    {
+        if (serviceIds.Count == 0)
+        {
+            return [];
+        }
+
+        // Det seneste katalog pr. service (kun id, tid og antal), derefter dets ændringer med alvoren Advarsel.
+        var latest = (await dbContext.McpCatalogSnapshots.AsNoTracking()
+            .Where(x => serviceIds.Contains(x.ServiceId) &&
+                        !dbContext.McpCatalogSnapshots.Any(n => n.ServiceId == x.ServiceId && n.DiscoveredAt > x.DiscoveredAt))
+            .Select(x => new McpCatalogStateDto { ServiceId = x.ServiceId, SnapshotId = x.Id, DiscoveredAt = x.DiscoveredAt, SeenCount = x.SeenCount })
+            .ToListAsync(cancellationToken))
+            .GroupBy(x => x.ServiceId)
+            .Select(x => x.OrderByDescending(s => s.SnapshotId).First())
+            .ToList();
+        if (latest.Count == 0)
+        {
+            return latest;
+        }
+
+        var snapshotIds = latest.Select(x => (Guid?)x.SnapshotId).ToList();
+        var warnings = (await dbContext.McpCatalogChanges.AsNoTracking()
+            .Where(x => snapshotIds.Contains(x.SnapshotId) && x.Severity == Data.Models.McpChangeSeverity.Warning)
+            .OrderBy(x => x.ItemName)
+            .Select(McpCatalogSnapshotMapper.ToChangeDtoExpression)
+            .ToListAsync(cancellationToken)).ToLookup(x => x.SnapshotId);
+        foreach (var state in latest)
+        {
+            state.Warnings = warnings[state.SnapshotId].ToList();
+        }
+
+        return latest;
+    }
 
     public async Task<McpCatalogSnapshotDto> AddAsync(CreateMcpCatalogSnapshotDto snapshot, Guid? previousSnapshotId,
         IReadOnlyCollection<CreateMcpCatalogChangeDto> changes, CancellationToken cancellationToken = default)

@@ -48,6 +48,9 @@ public class MonitorCheck : EntityBase
     /// <summary>Antal målinger i træk, hvor grænsefladen var nede. Bruges af alarmerne i step 12.</summary>
     public int ConsecutiveFailures { get; set; }
 
+    /// <summary>Antal målinger i træk, hvor grænsefladen var oppe (Online eller Forringet). Bruges til raskmelding af alarmer.</summary>
+    public int ConsecutiveSuccesses { get; set; }
+
     /// <summary>TLS: certifikatets udløb fra seneste læsning.</summary>
     public DateTime? CertificateNotAfter { get; set; }
 }

@@ -20,7 +20,8 @@ public static class NavigationMenu
         ]),
         new("Drift",
         [
-            new("Overvågning", "Monitoring", "Index", "activity", null, ["Monitoring"])
+            new("Overvågning", "Monitoring", "Index", "activity", null, ["Monitoring"]),
+            new("Alarmer", "Alarms", "Index", "alert", null, ["Alarms", "AlarmRules", "Maintenance"])
         ]),
         new("System",
         [

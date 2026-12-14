@@ -38,6 +38,12 @@ public class Service : EntityBase
     /// <summary>Seneste synkronisering fejlede, så kopien af nøglerne kan være forældet. Intet er slettet.</summary>
     public bool KeysStale { get; set; }
 
+    /// <summary>Antal synkroniseringer i træk, der er fejlet. Bruges af alarmen Synkronisering fejler.</summary>
+    public int KeysSyncFailures { get; set; }
+
+    /// <summary>Antal synkroniseringer i træk, der er lykkedes. Bruges til raskmelding af alarmen.</summary>
+    public int KeysSyncSuccesses { get; set; }
+
     /// <summary>Seneste test af Master Key mod KeyController.</summary>
     public DateTime? KeyControllerTestedAt { get; set; }
 

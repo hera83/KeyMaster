@@ -1,0 +1,61 @@
+@model keymaster.ViewModels.AlarmRules.IndexAlarmRulesViewModel
+@{
+    ViewData["Title"] = "Alarmregler";
+}
+<p class="crumbs"><a asp-controller="Alarms" asp-action="Index">Alarmer</a> / Alarmregler</p>
+<km-page-header title="Alarmregler" description="Hvornår en hændelse åbnes, lukkes og eskaleres. Den mest specifikke regel gælder: servicens egen, så miljøets og til sidst den for alle services.">
+    <a class="btn primary" asp-action="Create"><km-icon name="plus" />Ny alarmregel</a>
+</km-page-header>
+
+<div class="stack">
+    @foreach (var group in Model.Groups)
+    {
+        <km-card title="@group.EventTypeText">
+            <p class="muted small">@group.Description</p>
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Regler for @group.EventTypeText</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Gælder</th>
+                            <th scope="col">Prioritet</th>
+                            <th scope="col">Grænser</th>
+                            <th scope="col">Eskalering</th>
+                            <th scope="col">Modtagere</th>
+                            <th scope="col">Slået til</th>
+                            <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rule in group.Rules)
+                        {
+                            <tr>
+                                <td class="strong">@rule.ScopeText</td>
+                                <td><km-badge tone="@rule.PriorityTone">@rule.PriorityText</km-badge></td>
+                                <td>@rule.ThresholdText</td>
+                                <td>@rule.EscalationText</td>
+                                <td>@rule.RecipientsText</td>
+                                <td>@if (rule.Enabled) { <km-badge tone="green" icon="check">Ja</km-badge> } else { <km-badge tone="gray" icon="pause">Nej</km-badge> }</td>
+                                <td class="actions">
+                                    <div class="actions-row">
+                                        <a class="btn small" asp-action="Edit" asp-route-id="@rule.Id" aria-label="Redigér reglen for @rule.ScopeText">Redigér</a>
+                                        @if (!rule.IsDefault)
+                                        {
+                                            <km-confirm action="@Url.Action("Delete", new { id = rule.Id })"
+                                                        button-text="Slet" button-icon="trash" button-class="btn small danger"
+                                                        title="Slet alarmregel"
+                                                        consequence="@($"Reglen for {group.EventTypeText} på {rule.ScopeText} slettes. Den næste mere generelle regel gælder derefter.")"
+                                                        confirm-text="Slet" tone="danger" require-reason="true" />
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p><a class="actionlink" asp-action="Create" asp-route-eventType="@group.EventType"><km-icon name="plus" />Regel for et miljø eller en service</a></p>
+        </km-card>
+    }
+</div>
+<p class="footnote">Modtagerne bruges af notifikationerne. Uden modtagere får standardmodtagerne besked. En slået-fra regel åbner ingen nye hændelser, men aktive hændelser lukkes stadig, når endpoints er raske.</p>

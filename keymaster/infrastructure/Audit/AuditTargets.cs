@@ -8,4 +8,7 @@ public static class AuditTargets
     public const string Service = "Service";
     public const string ApiKey = "API-nøgle";
     public const string Consumer = "Forbruger";
+    public const string Incident = "Hændelse";
+    public const string AlarmRule = "Alarmregel";
+    public const string MaintenanceWindow = "Vedligeholdelsesvindue";
 }

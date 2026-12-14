@@ -17,6 +17,9 @@ public class McpCatalogSnapshot : EntityBase
     /// <summary>Seneste gang det samme katalog blev hentet helt (UTC).</summary>
     public DateTime LastSeenAt { get; set; }
 
+    /// <summary>Antal komplette hentninger i træk med netop dette katalog (1, når det er nyt). Bruges til raskmelding af alarmen MCP-katalog ændret.</summary>
+    public int SeenCount { get; set; } = 1;
+
     /// <summary>SHA-256 af CatalogJson (lowercase hex).</summary>
     public string Hash { get; set; } = string.Empty;
 

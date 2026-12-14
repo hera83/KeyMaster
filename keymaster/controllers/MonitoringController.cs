@@ -2,6 +2,7 @@ using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Time;
+using keymaster.Managers.Incidents.Interfaces;
 using keymaster.Managers.Mcp.Dtos;
 using keymaster.Managers.Mcp.Interfaces;
 using keymaster.Managers.Monitoring.Dtos;
@@ -16,11 +17,13 @@ namespace keymaster.Controllers;
 /// Overvågningen af services: siden Overvågning, servicens faner REST API, MCP og Overvågning, Kør test nu og
 /// Kontrolindstillinger. Visning kræver login og adgang til servicen. Kør test nu og Kontrolindstillinger kræver
 /// Administrator eller Drift (Operations) og adgang til servicen. Godkendelse og fjernelse af MCP-tool-tests kræver
-/// Administrator, adgang til servicen og genbekræftelse. Managerne skriver handlingerne i revisionsloggen.
+/// Administrator, adgang til servicen og genbekræftelse. Managerne skriver handlingerne i revisionsloggen. Efter Kør test nu
+/// vurderes alarmerne med det samme.
 /// </summary>
 public class MonitoringController(
     IMonitoringManager monitoringManager,
     IMcpManager mcpManager,
+    IIncidentManager incidentManager,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
     DisplayTimeZone displayTimeZone) : Controller
@@ -185,6 +188,9 @@ public class MonitoringController(
         {
             return NotFound();
         }
+
+        // Alarmerne vurderes med det samme, så Alarmer passer til målingerne. Kører en evaluering allerede, gør den det.
+        await incidentManager.EvaluateAsync(cancellationToken);
 
         var (success, message) = MonitoringViewModelMapper.ToRunMessage(result);
         if (success)

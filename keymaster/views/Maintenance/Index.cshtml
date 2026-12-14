@@ -1,0 +1,37 @@
+@model keymaster.ViewModels.Maintenance.IndexMaintenanceViewModel
+@{
+    ViewData["Title"] = "Vedligeholdelse";
+}
+<p class="crumbs"><a asp-controller="Alarms" asp-action="Index">Alarmer</a> / Vedligeholdelse</p>
+<km-page-header title="Vedligeholdelse" description="Under vedligeholdelse måles der videre, og hændelser åbnes og lukkes som normalt, men der sendes ingen notifikationer. Når vinduet slutter, vurderes hændelserne igen.">
+    @if (Model.CanManage)
+    {
+        <a class="btn primary" asp-action="Create"><km-icon name="plus" />Planlæg vedligeholdelse</a>
+    }
+</km-page-header>
+
+<div class="stack">
+    <km-card title="Aktive og planlagte">
+        @if (Model.Open.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen vedligeholdelse lige nu" icon="clock">
+                Planlæg et vindue, før en service opdateres, så driften ikke får notifikationer om forventede fejl.
+            </km-state>
+        }
+        else
+        {
+            <partial name="_Table" model="Model.Open" view-data="ViewData" />
+        }
+    </km-card>
+
+    <km-card title="Afsluttede (30 dage)">
+        @if (Model.Ended.Count == 0)
+        {
+            <p class="muted">Ingen afsluttede vinduer de seneste 30 dage.</p>
+        }
+        else
+        {
+            <partial name="_Table" model="Model.Ended" view-data="ViewData" />
+        }
+    </km-card>
+</div>

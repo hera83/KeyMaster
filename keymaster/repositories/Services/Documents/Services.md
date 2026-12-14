@@ -25,7 +25,7 @@
 | `MarkCredentialValidatedAsync(Guid serviceId, purpose, DateTime validatedAt)` | Sætter `LastValidatedAt`, når servicen har godkendt nøglen. |
 | `RecordKeyControllerTestAsync(Guid id, KeyControllerTestDto test)` | Gemmer seneste test af Master Key (tidspunkt, udfald, besked, status, varighed og antal nøgler). |
 | `ActivateAsync(Guid id, DateTime activatedAt)` | Kladde → Aktiv med `ActivatedAt` og ny `ConcurrencyStamp`. `false` for andre statusser. |
-| `RecordKeySyncAsync(Guid id, DateTime attemptedAt, bool succeeded)` | Sætter `KeysSyncAttemptedAt`. Ved succes også `KeysSyncedAt` og `KeysStale = false`, ved fejl `KeysStale = true`. |
+| `RecordKeySyncAsync(Guid id, DateTime attemptedAt, bool succeeded)` | Sætter `KeysSyncAttemptedAt`. Ved succes også `KeysSyncedAt` og `KeysStale = false`, ved fejl `KeysStale = true`. Tæller `KeysSyncFailures` eller `KeysSyncSuccesses` op og nulstiller den anden (alarmen Synkronisering fejler). |
 | `GetDueForKeySyncAsync(DateTime attemptedBefore, int limit)` | Id'erne på aktive services, der aldrig er forsøgt eller ikke er forsøgt siden `attemptedBefore`, ældste først. |
 
 ## Faldgruber

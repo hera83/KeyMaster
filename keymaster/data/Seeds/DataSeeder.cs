@@ -2,7 +2,7 @@ namespace keymaster.Data.Seeds;
 
 public static class DataSeeder
 {
-    private static readonly ISeeder[] Seeders = [];
+    private static readonly ISeeder[] Seeders = [new AlarmRuleSeeder()];
 
     public static async Task SeedAsync(KeyMasterDbContext context, CancellationToken cancellationToken = default)
     {

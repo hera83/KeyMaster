@@ -1,0 +1,62 @@
+@model keymaster.ViewModels.Services.HistoryServicesViewModel
+@{
+    ViewData["Title"] = $"Historik – {Model.Header.Name}";
+    var header = Model.Header;
+}
+<partial name="_Header" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")" />
+
+<partial name="_Tabs" model="header" />
+
+<km-card title="Historik">
+    @if (Model.Entries.Count == 0)
+    {
+        <km-state kind="empty" title="Ingen historik endnu" icon="history">
+            Hændelser, synkroniseringer og ændringer af servicen vises her.
+        </km-state>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Servicens historik</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Tid</th>
+                        <th scope="col">Hændelse</th>
+                        <th scope="col">Aktør</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.Entries)
+                    {
+                        <tr>
+                            <td class="mono small"><km-time value="@entry.At" format="full" /></td>
+                            <td>
+                                <km-badge tone="@entry.Tone">@entry.KindText</km-badge>
+                                @if (entry.IncidentId is { } incidentId)
+                                {
+                                    <a class="strong" asp-controller="Alarms" asp-action="Details" asp-route-id="@incidentId">@entry.Title</a>
+                                }
+                                else if (entry.AuditEntryId is { } auditId && Model.CanOpenAudit)
+                                {
+                                    <a class="strong" asp-controller="Audit" asp-action="Details" asp-route-id="@auditId">@entry.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="strong">@entry.Title</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(entry.Detail))
+                                {
+                                    <div class="small muted prewrap">@entry.Detail</div>
+                                }
+                            </td>
+                            <td>@entry.Actor</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</km-card>
+<p class="footnote">Viser de seneste 150 linjer. Hele revisionsloggen findes under Revisionslog (kun administratorer).</p>

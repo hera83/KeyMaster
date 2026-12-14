@@ -1,0 +1,73 @@
+@model keymaster.ViewModels.Maintenance.CreateMaintenanceViewModel
+@{
+    ViewData["Title"] = "Planlæg vedligeholdelse";
+}
+<p class="crumbs"><a asp-controller="Alarms" asp-action="Index">Alarmer</a> / <a asp-action="Index">Vedligeholdelse</a> / Planlæg</p>
+<km-page-header title="Planlæg vedligeholdelse" description="Overvågningen fortsætter under vinduet. Notifikationer om hændelser, vinduet dækker, sendes ikke, før vinduet slutter." />
+
+<section class="card narrow">
+    <km-alert tone="info" title="Hvad sker der under vedligeholdelse?">
+        Målingerne gemmes som normalt, og hændelser åbnes og lukkes, men der sendes ingen mails. Er en hændelse stadig åben, når vinduet slutter, sendes notifikationen da.
+    </km-alert>
+    <form asp-action="Create" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Scope"></label>
+                <select asp-for="Scope">
+                    <option value="@AlarmScope.Service" selected="@(Model.Scope == AlarmScope.Service)">En service</option>
+                    <option value="@AlarmScope.Environment" selected="@(Model.Scope == AlarmScope.Environment)">Et miljø</option>
+                    @if (Model.CanChooseAll)
+                    {
+                        <option value="@AlarmScope.All" selected="@(Model.Scope == AlarmScope.All)">Alle services</option>
+                    }
+                </select>
+                <span asp-validation-for="Scope"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Environment"></label>
+                <select asp-for="Environment">
+                    <option value="">Vælg miljø</option>
+                    @foreach (var option in Model.EnvironmentOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+                <span asp-validation-for="Environment"></span>
+                <p class="muted tiny">Bruges, når vinduet gælder et miljø.</p>
+            </div>
+            <div class="field full">
+                <label asp-for="ServiceId"></label>
+                <select asp-for="ServiceId">
+                    <option value="">Vælg service</option>
+                    @foreach (var option in Model.ServiceOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+                <span asp-validation-for="ServiceId"></span>
+                <p class="muted tiny">Bruges, når vinduet gælder en service.</p>
+            </div>
+            <div class="field full">
+                <label asp-for="Reason"></label>
+                <input asp-for="Reason" autocomplete="off" placeholder="Fx opdatering til ny version" />
+                <span asp-validation-for="Reason"></span>
+            </div>
+            <div class="field">
+                <label asp-for="StartLocal"></label>
+                <input asp-for="StartLocal" type="datetime-local" step="60" />
+                <span asp-validation-for="StartLocal"></span>
+            </div>
+            <div class="field">
+                <label asp-for="EndLocal"></label>
+                <input asp-for="EndLocal" type="datetime-local" step="60" />
+                <span asp-validation-for="EndLocal"></span>
+            </div>
+        </div>
+        <p class="muted tiny">Tid i @Model.TimeZoneText. Et vindue må højst vare 30 dage, og start må højst være 24 timer tilbage i tiden.</p>
+        <div class="form-actions">
+            <button type="submit" class="btn primary"><km-icon name="clock" />Planlæg</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

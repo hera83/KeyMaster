@@ -13,6 +13,7 @@ public static class McpCatalogSnapshotMapper
         ServiceId = x.ServiceId,
         DiscoveredAt = x.DiscoveredAt,
         LastSeenAt = x.LastSeenAt,
+        SeenCount = x.SeenCount,
         Hash = x.Hash,
         ToolCount = x.ToolCount,
         PromptCount = x.PromptCount,

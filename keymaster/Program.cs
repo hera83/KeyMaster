@@ -66,6 +66,16 @@ using keymaster.Services.McpMonitor;
 using keymaster.Services.McpMonitor.Interfaces;
 using keymaster.Services.KeyController;
 using keymaster.Services.KeyController.Interfaces;
+using keymaster.Managers.Alarms;
+using keymaster.Managers.Alarms.Interfaces;
+using keymaster.Managers.Incidents;
+using keymaster.Managers.Incidents.Interfaces;
+using keymaster.Repositories.AlarmRules;
+using keymaster.Repositories.AlarmRules.Interfaces;
+using keymaster.Repositories.Incidents;
+using keymaster.Repositories.Incidents.Interfaces;
+using keymaster.Repositories.MaintenanceWindows;
+using keymaster.Repositories.MaintenanceWindows.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -271,6 +281,9 @@ builder.Services.AddScoped<IMonitorCheckRepository, MonitorCheckRepository>();
 builder.Services.AddScoped<IWorkerHeartbeatRepository, WorkerHeartbeatRepository>();
 builder.Services.AddScoped<IMcpCatalogSnapshotRepository, McpCatalogSnapshotRepository>();
 builder.Services.AddScoped<IMcpToolTestRepository, McpToolTestRepository>();
+builder.Services.AddScoped<IAlarmRuleRepository, AlarmRuleRepository>();
+builder.Services.AddScoped<IIncidentRepository, IncidentRepository>();
+builder.Services.AddScoped<IMaintenanceWindowRepository, MaintenanceWindowRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -283,6 +296,8 @@ builder.Services.AddScoped<IKeyManager, KeyManager>();
 builder.Services.AddScoped<IMonitoringManager, MonitoringManager>();
 builder.Services.AddScoped<IMcpManager, McpManager>();
 builder.Services.AddScoped<IHealthManager, HealthManager>();
+builder.Services.AddScoped<IIncidentManager, IncidentManager>();
+builder.Services.AddScoped<IAlarmManager, AlarmManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
@@ -305,6 +320,7 @@ if (workerSettings.Enabled)
     builder.Services.AddHostedService<KeySyncWorker>();
     builder.Services.AddHostedService<MonitorSchedulerWorker>();
     builder.Services.AddHostedService<MonitorRetentionWorker>();
+    builder.Services.AddHostedService<AlarmWorker>();
 }
 
 var app = builder.Build();

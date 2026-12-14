@@ -58,6 +58,14 @@ public static class AuditActions
     public const string McpToolTestApproved = "mcp.tool_test_approved";
     public const string McpToolTestRemoved = "mcp.tool_test_removed";
 
+    public const string IncidentAcknowledged = "incident.acknowledged";
+    public const string IncidentCommented = "incident.commented";
+    public const string AlarmRuleCreated = "alarm_rule.created";
+    public const string AlarmRuleUpdated = "alarm_rule.updated";
+    public const string AlarmRuleDeleted = "alarm_rule.deleted";
+    public const string MaintenanceCreated = "maintenance.created";
+    public const string MaintenanceEnded = "maintenance.ended";
+
     private static readonly Dictionary<string, string> Names = new()
     {
         [Login] = "Login",
@@ -104,7 +112,14 @@ public static class AuditActions
         [MonitorChecksRun] = "Kontroller kørt manuelt",
         [MonitorSettingsChanged] = "Kontrolindstillinger ændret",
         [McpToolTestApproved] = "MCP-tool-test godkendt",
-        [McpToolTestRemoved] = "MCP-tool-test fjernet"
+        [McpToolTestRemoved] = "MCP-tool-test fjernet",
+        [IncidentAcknowledged] = "Hændelse kvitteret",
+        [IncidentCommented] = "Driftskommentar tilføjet",
+        [AlarmRuleCreated] = "Alarmregel oprettet",
+        [AlarmRuleUpdated] = "Alarmregel rettet",
+        [AlarmRuleDeleted] = "Alarmregel slettet",
+        [MaintenanceCreated] = "Vedligeholdelse planlagt",
+        [MaintenanceEnded] = "Vedligeholdelse afsluttet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

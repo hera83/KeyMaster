@@ -281,10 +281,14 @@ public class ServiceRepository(KeyMasterDbContext dbContext, TimeProvider timePr
             ? await query.ExecuteUpdateAsync(x => x
                 .SetProperty(s => s.KeysSyncAttemptedAt, attemptedAt)
                 .SetProperty(s => s.KeysSyncedAt, attemptedAt)
-                .SetProperty(s => s.KeysStale, false), cancellationToken)
+                .SetProperty(s => s.KeysStale, false)
+                .SetProperty(s => s.KeysSyncFailures, 0)
+                .SetProperty(s => s.KeysSyncSuccesses, s => s.KeysSyncSuccesses + 1), cancellationToken)
             : await query.ExecuteUpdateAsync(x => x
                 .SetProperty(s => s.KeysSyncAttemptedAt, attemptedAt)
-                .SetProperty(s => s.KeysStale, true), cancellationToken);
+                .SetProperty(s => s.KeysStale, true)
+                .SetProperty(s => s.KeysSyncFailures, s => s.KeysSyncFailures + 1)
+                .SetProperty(s => s.KeysSyncSuccesses, 0), cancellationToken);
         return updated > 0;
     }
 

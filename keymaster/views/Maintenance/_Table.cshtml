@@ -1,0 +1,46 @@
+@model List<keymaster.ViewModels.Maintenance.MaintenanceWindowItemViewModel>
+<div class="table-wrap">
+    <table>
+        <caption class="visually-hidden">Vedligeholdelsesvinduer</caption>
+        <thead>
+            <tr>
+                <th scope="col">Gælder</th>
+                <th scope="col">Status</th>
+                <th scope="col">Start</th>
+                <th scope="col">Slut</th>
+                <th scope="col">Årsag</th>
+                <th scope="col">Planlagt af</th>
+                <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td class="strong">@item.ScopeText</td>
+                    <td><km-badge tone="@item.StateTone">@item.StateText</km-badge></td>
+                    <td><km-time value="@item.StartAt" /></td>
+                    <td>
+                        <km-time value="@item.EndAt" />
+                        @if (item.EndedEarlyBy is not null)
+                        {
+                            <span class="tiny muted">af @item.EndedEarlyBy</span>
+                        }
+                    </td>
+                    <td class="prewrap">@item.Reason</td>
+                    <td>@item.CreatedBy</td>
+                    <td class="actions">
+                        @if (item.CanEnd)
+                        {
+                            <km-confirm action="@Url.Action("End", new { id = item.Id })"
+                                        button-text="@(item.IsPlanned ? "Aflys" : "Afslut nu")" button-icon="x" button-class="btn small"
+                                        title="@(item.IsPlanned ? "Aflys vedligeholdelse" : "Afslut vedligeholdelse")"
+                                        consequence="@($"Vinduet for {item.ScopeText} {(item.IsPlanned ? "aflyses" : "slutter nu")}. Hændelser, der stadig er åbne, vurderes igen, og der sendes notifikationer om dem.")"
+                                        confirm-text="@(item.IsPlanned ? "Aflys" : "Afslut")" tone="primary" require-reason="true" />
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

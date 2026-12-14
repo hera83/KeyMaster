@@ -1,0 +1,153 @@
+@model keymaster.ViewModels.Alarms.DetailsAlarmsViewModel
+@{
+    ViewData["Title"] = $"{Model.NumberText} – {Model.Title}";
+}
+<p class="crumbs"><a asp-action="Index">Alarmer</a> / @Model.NumberText</p>
+<km-page-header title="@($"{Model.NumberText} · {Model.Title}")" description="@Model.EventTypeDescription">
+    @if (Model.ServiceId is not null)
+    {
+        <a class="btn" asp-controller="Monitoring" asp-action="Service" asp-route-id="@Model.ServiceId"><km-icon name="activity" />Overvågning</a>
+        <a class="btn" asp-controller="Services" asp-action="History" asp-route-id="@Model.ServiceId"><km-icon name="history" />Historik</a>
+    }
+</km-page-header>
+
+<div class="stack">
+    @if (Model.InMaintenance)
+    {
+        <km-alert tone="info" title="Servicen er i vedligeholdelse">
+            Målingerne fortsætter, men notifikationer om hændelsen er undertrykt. Hændelsen vurderes igen, når vinduet slutter.
+        </km-alert>
+    }
+
+    <div class="grid g2">
+        <km-card title="Hændelse">
+            <div class="kv">
+                <div><small>Service</small><span>@if (Model.ServiceId is not null) { <a asp-controller="Services" asp-action="Details" asp-route-id="@Model.ServiceId">@Model.ServiceText</a> } else { @Model.ServiceText }</span></div>
+                <div><small>Hændelse</small><span>@Model.EventTypeText</span></div>
+                <div><small>Prioritet</small><span><km-badge tone="@Model.PriorityTone">@Model.PriorityText</km-badge></span></div>
+                <div><small>Status</small><span><km-badge tone="@Model.StatusTone">@Model.StatusText</km-badge></span></div>
+                <div><small>Åbnet</small><span><km-time value="@Model.OpenedAt" format="full" /></span></div>
+                <div><small>Kvitteret</small><span>@if (Model.AcknowledgedAt is not null) { <km-time value="@Model.AcknowledgedAt" format="full" /> <span class="muted">af @Model.AcknowledgedBy</span> } else { <span class="muted">Nej</span> }</span></div>
+                <div><small>Eskaleret</small><span>@if (Model.EscalatedAt is not null) { <km-time value="@Model.EscalatedAt" format="full" /> } else { <span class="muted">Nej</span> }</span></div>
+                <div><small>Løst</small><span>@if (Model.ResolvedAt is not null) { <km-time value="@Model.ResolvedAt" format="full" /> } else { <span class="muted">Ikke endnu</span> }</span></div>
+            </div>
+            @if (Model.IsActive && !string.IsNullOrEmpty(Model.EndpointsText))
+            {
+                <p class="notice"><km-icon name="info" /><span>Berørte endpoints: @Model.EndpointsText. @Model.Summary</span></p>
+            }
+        </km-card>
+
+        <km-card title="Drift">
+            @if (!Model.CanOperate)
+            {
+                <p class="muted">Kun Administrator og Drift kan kvittere og skrive driftskommentarer.</p>
+            }
+            else
+            {
+                <div class="form-stack">
+                    @if (Model.IsOpen)
+                    {
+                        <form asp-action="Acknowledge" asp-route-id="@Model.Id" method="post">
+                            <div class="field">
+                                <label asp-for="Acknowledge.Comment"></label>
+                                <textarea asp-for="Acknowledge.Comment" rows="2"></textarea>
+                                <span asp-validation-for="Acknowledge.Comment"></span>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn primary"><km-icon name="check" />Kvittér</button>
+                                <span class="muted small">Stopper eskalering. Hændelsen lukkes først, når endpoints er raske igen.</span>
+                            </div>
+                        </form>
+                    }
+                    <form asp-action="Comment" asp-route-id="@Model.Id" method="post">
+                        <div class="field">
+                            <label asp-for="Comment.Text"></label>
+                            <textarea asp-for="Comment.Text" rows="3"></textarea>
+                            <span asp-validation-for="Comment.Text"></span>
+                            <p class="muted tiny">Skriv aldrig nøgler eller adgangskoder her.</p>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn"><km-icon name="edit" />Tilføj kommentar</button>
+                        </div>
+                    </form>
+                </div>
+            }
+        </km-card>
+    </div>
+
+    <km-card title="Berørte endpoints">
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Berørte endpoints</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Endpoint</th>
+                        <th scope="col">Tilstand</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Besked</th>
+                        <th scope="col">Fejlede fra</th>
+                        <th scope="col">Rask</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var endpoint in Model.Endpoints)
+                    {
+                        <tr>
+                            <td class="strong">@endpoint.InterfaceText</td>
+                            <td><km-badge tone="@endpoint.StateTone">@endpoint.StateText</km-badge></td>
+                            <td>@(endpoint.StatusText ?? "–")@if (endpoint.ReasonText is not null) { <div class="muted small">@endpoint.ReasonText</div> }</td>
+                            <td class="prewrap">@(endpoint.Message ?? "–")</td>
+                            <td><km-time value="@endpoint.FirstFailedAt" /></td>
+                            <td><km-time value="@endpoint.RecoveredAt" fallback="–" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </km-card>
+
+    <div class="grid g2">
+        <km-card title="Tidslinje">
+            @foreach (var item in Model.Events)
+            {
+                <div class="event">
+                    <span class="dot @item.Tone"></span>
+                    <div class="body">
+                        <div class="strong">@item.KindText <span class="muted small">· <km-time value="@item.At" format="full" /> · @item.Actor</span></div>
+                        <div class="prewrap">@item.Text</div>
+                    </div>
+                </div>
+            }
+        </km-card>
+
+        <km-card title="Notifikationer">
+            @if (Model.Notifications.Count == 0)
+            {
+                <km-state kind="empty" title="Ingen notifikationer" icon="bell">
+                    Der lægges en notifikation i kø, når hændelsen åbnes uden for vedligeholdelse, når den eskaleres, og når den løses.
+                </km-state>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <caption class="visually-hidden">Notifikationer</caption>
+                        <thead>
+                            <tr><th scope="col">Notifikation</th><th scope="col">Tid</th><th scope="col">Tilstand</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var notification in Model.Notifications)
+                            {
+                                <tr>
+                                    <td>@notification.TypeText</td>
+                                    <td><km-time value="@notification.OccurredAt" /></td>
+                                    <td><km-badge tone="@notification.StateTone">@notification.StateText</km-badge></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </km-card>
+    </div>
+</div>

@@ -26,6 +26,12 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<McpCatalogSnapshot> McpCatalogSnapshots => Set<McpCatalogSnapshot>();
     public DbSet<McpCatalogChange> McpCatalogChanges => Set<McpCatalogChange>();
     public DbSet<McpToolTest> McpToolTests => Set<McpToolTest>();
+    public DbSet<AlarmRule> AlarmRules => Set<AlarmRule>();
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<IncidentEndpoint> IncidentEndpoints => Set<IncidentEndpoint>();
+    public DbSet<IncidentEvent> IncidentEvents => Set<IncidentEvent>();
+    public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

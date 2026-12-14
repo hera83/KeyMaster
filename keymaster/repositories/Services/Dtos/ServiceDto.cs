@@ -25,6 +25,8 @@ public class ServiceDto
     public DateTime? KeysSyncedAt { get; set; }
     public DateTime? KeysSyncAttemptedAt { get; set; }
     public bool KeysStale { get; set; }
+    public int KeysSyncFailures { get; set; }
+    public int KeysSyncSuccesses { get; set; }
 
     /// <summary>Seneste test af Master Key, eller null, hvis den aldrig er testet.</summary>
     public KeyControllerTestDto? KeyControllerTest { get; set; }

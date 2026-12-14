@@ -1,6 +1,7 @@
 using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
+using keymaster.Managers.Incidents.Dtos;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.Monitoring.Dtos;
 using keymaster.Repositories.Services.Dtos;
@@ -74,6 +75,23 @@ public static class ServicesViewModelMapper
         StatusText = dto.Status.GetDisplayName(),
         StatusTone = StatusTone(dto.Status),
         StatusDescription = dto.Status.GetDisplayDescription()
+    };
+
+    public static HistoryServicesViewModel ToHistoryServicesViewModel(this ServiceDto dto, List<ServiceHistoryEntryDto> entries, bool canOpenAudit) => new()
+    {
+        Header = dto.ToServiceHeaderViewModel(),
+        CanOpenAudit = canOpenAudit,
+        Entries = [.. entries.Select(x => new ServiceHistoryItemViewModel
+        {
+            At = x.At.AsUtc(),
+            KindText = x.Kind.GetDisplayName(),
+            Tone = x.Failed ? "red" : x.Kind == ServiceHistoryEntryKind.Incident ? "green" : "gray",
+            Title = x.Title,
+            Detail = x.Detail,
+            Actor = x.Actor,
+            IncidentId = x.IncidentId,
+            AuditEntryId = x.AuditEntryId
+        })]
     };
 
     public static DetailsServicesViewModel ToDetailsServicesViewModel(this ServiceDto dto, bool canManage, InterfaceStatusDto? statuses) => new()

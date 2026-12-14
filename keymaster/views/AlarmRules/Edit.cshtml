@@ -1,0 +1,27 @@
+@model keymaster.ViewModels.AlarmRules.EditAlarmRulesViewModel
+@{
+    ViewData["Title"] = "Redigér alarmregel";
+}
+<p class="crumbs"><a asp-controller="Alarms" asp-action="Index">Alarmer</a> / <a asp-action="Index">Alarmregler</a> / Redigér</p>
+<km-page-header title="Redigér alarmregel" description="Ændringen gælder fra næste evaluering, også for hændelser, der allerede er åbne." />
+
+<section class="card narrow">
+    <div class="kv">
+        <div><small>Hændelse</small>@Model.EventTypeText</div>
+        <div><small>Gælder</small>@Model.ScopeText</div>
+    </div>
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input type="hidden" asp-for="ConcurrencyStamp" />
+        <input type="hidden" asp-for="EventType" />
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>
+@if (Model.IsDefault)
+{
+    <p class="footnote">Standardreglen for alle services kan ikke slettes. Slå den fra, hvis hændelsen ikke skal give alarmer.</p>
+}
