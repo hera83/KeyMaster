@@ -1,0 +1,39 @@
+@model keymaster.ViewModels.Account.ReauthenticateAccountViewModel
+@{
+    ViewData["Title"] = "Bekræft din identitet";
+}
+<km-page-header title="Bekræft din identitet" description="@($"Handlingen er kritisk og kræver, at du har logget ind eller bekræftet din identitet inden for de sidste {Model.Minutes} minutter.")" />
+
+<section class="card narrow">
+    <form asp-action="Reauthenticate" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+        <input asp-for="Repeat" type="hidden" />
+
+        <div class="field">
+            <label asp-for="Password"></label>
+            <input asp-for="Password" autocomplete="current-password" autofocus />
+            <span asp-validation-for="Password"></span>
+        </div>
+
+        @if (Model.CodeRequired)
+        {
+            <div class="field">
+                <label asp-for="Code"></label>
+                <input asp-for="Code" class="mono code-input" autocomplete="one-time-code" spellcheck="false" aria-describedby="code-help" />
+                <small id="code-help" class="muted">Den 6-cifrede kode fra din authenticator-app. En gendannelseskode virker også, men bruges så op.</small>
+                <span asp-validation-for="Code"></span>
+            </div>
+        }
+
+        @if (Model.Repeat)
+        {
+            <p class="muted small">Når du har bekræftet din identitet, kommer du tilbage til siden, hvor du skal gentage handlingen.</p>
+        }
+
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Bekræft</button>
+            <a class="btn" asp-controller="Home" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

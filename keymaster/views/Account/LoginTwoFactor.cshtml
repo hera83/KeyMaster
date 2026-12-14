@@ -1,0 +1,24 @@
+@model keymaster.ViewModels.Account.LoginTwoFactorAccountViewModel
+@{
+    ViewData["Title"] = "Totrinsbekræftelse";
+}
+<section class="card auth-card">
+    <h1>Totrinsbekræftelse</h1>
+    <p class="muted">Skriv den 6-cifrede kode fra din authenticator-app.</p>
+    <form asp-action="LoginTwoFactor" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="field">
+            <label asp-for="Code"></label>
+            <input asp-for="Code" class="mono code-input" autocomplete="one-time-code" inputmode="numeric" spellcheck="false" autofocus />
+            <span asp-validation-for="Code"></span>
+        </div>
+
+        <button type="submit" class="btn primary">Bekræft</button>
+    </form>
+</section>
+<p class="auth-foot muted tiny">
+    Har du ikke din telefon? <a asp-action="LoginRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">Brug en gendannelseskode</a>.<br />
+    <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Tilbage til login</a>
+</p>

@@ -9,11 +9,17 @@ public static class AuditActions
     public const string Login = "account.login";
     public const string Logout = "account.logout";
     public const string PasswordChanged = "account.password_changed";
+    public const string MfaEnabled = "account.mfa_enabled";
+    public const string MfaDisabled = "account.mfa_disabled";
+    public const string RecoveryCodesRegenerated = "account.recovery_codes_regenerated";
+    public const string RecoveryCodeUsed = "account.recovery_code_used";
+    public const string Reauthenticated = "account.reauthenticated";
 
     public const string UserCreated = "user.created";
     public const string UserUpdated = "user.updated";
     public const string UserPasswordReset = "user.password_reset";
     public const string UserDeleted = "user.deleted";
+    public const string UserMfaReset = "user.mfa_reset";
 
     public const string DestinationCreated = "destination.created";
     public const string DestinationUpdated = "destination.updated";
@@ -24,10 +30,16 @@ public static class AuditActions
         [Login] = "Login",
         [Logout] = "Log ud",
         [PasswordChanged] = "Adgangskode skiftet",
+        [MfaEnabled] = "Totrinsbekræftelse slået til",
+        [MfaDisabled] = "Totrinsbekræftelse slået fra",
+        [RecoveryCodesRegenerated] = "Nye gendannelseskoder",
+        [RecoveryCodeUsed] = "Gendannelseskode brugt",
+        [Reauthenticated] = "Identitet bekræftet",
         [UserCreated] = "Bruger oprettet",
         [UserUpdated] = "Bruger rettet",
         [UserPasswordReset] = "Ny adgangskode sat",
         [UserDeleted] = "Bruger slettet",
+        [UserMfaReset] = "Totrinsbekræftelse nulstillet",
         [DestinationCreated] = "Tilladt destination oprettet",
         [DestinationUpdated] = "Tilladt destination rettet",
         [DestinationDeleted] = "Tilladt destination slettet"

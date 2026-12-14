@@ -3,6 +3,7 @@ using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.TagHelpers;
+using keymaster.Managers.TwoFactor.Interfaces;
 using keymaster.Repositories.Users.Interfaces;
 using keymaster.ViewModels.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -10,20 +11,30 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace keymaster.Controllers;
 
+/// <summary>
+/// Brugeradministration. Oprettelse, rettelse (roller), ny adgangskode, sletning og nulstilling af totrinsbekræftelse
+/// kræver et login eller en genbekræftelse inden for de sidste 15 minutter.
+/// </summary>
 [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
-public class UsersController(IUserRepository userRepository, IAuditTrail auditTrail) : Controller
+public class UsersController(
+    IUserRepository userRepository,
+    ITwoFactorManager twoFactorManager,
+    MfaSettings mfaSettings,
+    IAuditTrail auditTrail) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var users = await userRepository.GetAllAsync(cancellationToken);
-        return View(users.ToIndexUsersViewModel(UserPrincipalFactory.GetUserId(User)));
+        return View(users.ToIndexUsersViewModel(UserPrincipalFactory.GetUserId(User), mfaSettings.IsRequiredFor));
     }
 
     [HttpGet]
+    [RequireRecentAuthentication]
     public IActionResult Create() => View(new CreateUsersViewModel());
 
     [HttpPost]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Create(CreateUsersViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -46,6 +57,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
     }
 
     [HttpGet]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetByIdAsync(id, cancellationToken);
@@ -58,6 +70,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
     }
 
     [HttpPost]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Edit(Guid id, EditUsersViewModel model, CancellationToken cancellationToken)
     {
         var existing = await userRepository.GetByIdAsync(id, cancellationToken);
@@ -75,7 +88,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
 
         if (!ModelState.IsValid)
         {
-            model.UserName = existing.UserName;
+            model.FillDisplayFields(existing);
             return View(model);
         }
 
@@ -96,6 +109,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
     }
 
     [HttpGet]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> ResetPassword(Guid id, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetByIdAsync(id, cancellationToken);
@@ -108,6 +122,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
     }
 
     [HttpPost]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> ResetPassword(Guid id, ResetPasswordUsersViewModel model, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetByIdAsync(id, cancellationToken);
@@ -136,6 +151,7 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
 
     /// <summary>Sletter en bruger. Bekræftelsesdialogen (km-confirm) sender brugernavnet som ConfirmValue, og det kontrolleres her.</summary>
     [HttpPost]
+    [RequireRecentAuthentication(ReturnAction = nameof(Index))]
     public async Task<IActionResult> Delete(
         Guid id,
         [FromForm(Name = ConfirmTagHelper.ConfirmValueField)] string? confirmValue,
@@ -160,7 +176,8 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
             return RedirectToAction(nameof(Index));
         }
 
-        if (!await userRepository.DeleteAsync(id, cancellationToken))
+        // Via manageren, så brugerens hemmeligheder i secret store (TOTP) slettes med.
+        if (!await twoFactorManager.DeleteUserAsync(id, cancellationToken))
         {
             return NotFound();
         }
@@ -168,5 +185,53 @@ public class UsersController(IUserRepository userRepository, IAuditTrail auditTr
         await auditTrail.RecordAsync(user.ToDeletedAuditRecord(AuditResult.Success), cancellationToken);
         TempData.SetSuccess($"Brugeren {user.UserName} er slettet.");
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Nulstiller en brugers totrinsbekræftelse, fx når telefonen er væk. Brugeren bliver logget ud og skal tilmelde sig igen.
+    /// Bekræftelsesdialogen (km-confirm) kræver en begrundelse, som gemmes i revisionsloggen.
+    /// </summary>
+    [HttpPost]
+    [RequireRecentAuthentication(ReturnAction = nameof(Edit), KeepId = true)]
+    public async Task<IActionResult> ResetTwoFactor(
+        Guid id,
+        [FromForm(Name = ConfirmTagHelper.ReasonField)] string? reason,
+        CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetByIdAsync(id, cancellationToken);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        // Ens egen totrinsbekræftelse slås fra på siden Totrinsbekræftelse, så det kræver koden.
+        if (id == UserPrincipalFactory.GetUserId(User))
+        {
+            await auditTrail.RecordAsync(user.ToMfaResetAuditRecord(AuditResult.Denied, "Forsøg på at nulstille sin egen totrinsbekræftelse."), cancellationToken);
+            return BadRequest();
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            TempData.SetError("Totrinsbekræftelsen blev ikke nulstillet, fordi begrundelsen manglede.");
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        if (!user.TwoFactorEnabled)
+        {
+            TempData.SetError($"Brugeren {user.UserName} har ikke slået totrinsbekræftelse til.");
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        if (await twoFactorManager.DisableAsync(id, cancellationToken) is null)
+        {
+            return NotFound();
+        }
+
+        await auditTrail.RecordAsync(user.ToMfaResetAuditRecord(AuditResult.Success, reason.Trim()), cancellationToken);
+        TempData.SetSuccess(mfaSettings.IsRequiredFor(user.Role)
+            ? $"Totrinsbekræftelsen for {user.UserName} er nulstillet. Brugeren er logget ud og skal tilmelde sig igen ved næste login."
+            : $"Totrinsbekræftelsen for {user.UserName} er nulstillet. Brugeren er logget ud og kan slå den til igen under Totrinsbekræftelse.");
+        return RedirectToAction(nameof(Edit), new { id });
     }
 }

@@ -1261,6 +1261,67 @@ dialog.dialog::backdrop {
     font-size: 13px;
 }
 
+/* Totrinsbekræftelse: QR-kode, nøgle og gendannelseskoder. QR-koden har altid hvid baggrund, også i mørkt tema. */
+.setup-steps {
+    margin: 0;
+    padding-left: 20px;
+    display: grid;
+    gap: 4px;
+}
+
+.totp-setup {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0;
+}
+
+.qr {
+    width: 184px;
+    height: 184px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.totp-key {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    flex: 1 1 180px;
+}
+
+.totp-key code {
+    font-size: 15px;
+    letter-spacing: .5px;
+    overflow-wrap: anywhere;
+}
+
+.recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 24px;
+    margin: 0;
+    padding: 14px 14px 14px 38px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    font-size: 15px;
+}
+
+.code-input {
+    font-size: 18px;
+    letter-spacing: 2px;
+}
+
+.bullets {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+}
+
 /* ---------------------------------------------------------------------
    19. Lister, nøgle/værdi, kode, tidslinjer og grafer (fra prototypen)
    --------------------------------------------------------------------- */

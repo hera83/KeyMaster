@@ -4,7 +4,8 @@
 }
 <km-page-header title="Ret bruger" description="En ændret rolle og deaktivering slår igennem med det samme." />
 
-<section class="card narrow">
+<div class="stack narrow">
+<section class="card">
     <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
         <div asp-validation-summary="ModelOnly"></div>
         <input asp-for="Id" type="hidden" />
@@ -53,3 +54,32 @@
         </div>
     </form>
 </section>
+
+<km-card title="Totrinsbekræftelse">
+    @if (Model.TwoFactorEnabled)
+    {
+        <div class="kv">
+            <div><small>Status</small><span><km-badge tone="green" icon="check">Slået til</km-badge></span></div>
+            <div><small>Slået til</small><span><km-time value="@Model.TwoFactorEnabledAt" /></span></div>
+        </div>
+        @if (Model.IsCurrentUser)
+        {
+            <p class="muted small">Din egen totrinsbekræftelse styrer du på siden <a asp-controller="TwoFactor" asp-action="Index">Totrinsbekræftelse</a>.</p>
+        }
+        else
+        {
+            <p class="muted small">Har brugeren mistet sin telefon og sine gendannelseskoder, kan du nulstille totrinsbekræftelsen. Brugeren bliver logget ud og skal tilmelde sig igen.</p>
+            <km-confirm action="@Url.Action("ResetTwoFactor", new { id = Model.Id })"
+                        button-text="Nulstil totrinsbekræftelse" button-icon="refresh" button-class="btn"
+                        title="Nulstil totrinsbekræftelse"
+                        consequence="@($"Brugeren {Model.UserName} bliver logget ud, og koden fra appen og gendannelseskoderne holder op med at virke. Kontrollér brugerens identitet, før du nulstiller.")"
+                        confirm-text="Nulstil"
+                        require-reason="true" />
+        }
+    }
+    else
+    {
+        <p class="muted">@Model.UserName har ikke slået totrinsbekræftelse til.</p>
+    }
+</km-card>
+</div>

@@ -1,0 +1,9 @@
+@model keymaster.ViewModels.Shared.RecoveryCodesViewModel
+@{
+    ViewData["Title"] = "Dine gendannelseskoder";
+}
+<km-page-header title="Dine gendannelseskoder" description="Brug en kode, hvis du ikke har adgang til din authenticator-app. Hver kode virker én gang." />
+
+<section class="card narrow stack">
+    <partial name="_RecoveryCodeList" model="Model" />
+</section>

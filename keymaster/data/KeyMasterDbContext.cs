@@ -6,6 +6,7 @@ namespace keymaster.Data;
 public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserRecoveryCode> UserRecoveryCodes => Set<UserRecoveryCode>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Secret> Secrets => Set<Secret>();
     public DbSet<AllowedDestination> AllowedDestinations => Set<AllowedDestination>();

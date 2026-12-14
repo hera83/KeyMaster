@@ -21,6 +21,7 @@
                         <th scope="col">Bruger</th>
                         <th scope="col">Rolle</th>
                         <th scope="col">Status</th>
+                        <th scope="col">Totrin</th>
                         <th scope="col">Sidste login</th>
                         <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
                     </tr>
@@ -47,6 +48,20 @@
                                 else
                                 {
                                     <km-badge tone="gray">Deaktiveret</km-badge>
+                                }
+                            </td>
+                            <td>
+                                @if (user.TwoFactorEnabled)
+                                {
+                                    <km-badge tone="green">Slået til</km-badge>
+                                }
+                                else if (user.TwoFactorRequired)
+                                {
+                                    <km-badge tone="amber">Mangler</km-badge>
+                                }
+                                else
+                                {
+                                    <km-badge tone="gray">Fra</km-badge>
                                 }
                             </td>
                             <td><km-time value="@user.LastLoginAt" fallback="Aldrig" /></td>

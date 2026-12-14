@@ -1,0 +1,22 @@
+@model keymaster.ViewModels.Account.LoginSetupTwoFactorAccountViewModel
+@{
+    ViewData["Title"] = "Slå totrinsbekræftelse til";
+}
+<section class="card auth-card">
+    <h1>Slå totrinsbekræftelse til</h1>
+    <p class="muted">Din rolle kræver totrinsbekræftelse. Tilføj KeyMaster i din authenticator-app for at fortsætte.</p>
+    <partial name="_TotpSetup" model="Model.Setup" />
+    <form asp-action="LoginSetupTwoFactor" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="field">
+            <label asp-for="Code"></label>
+            <input asp-for="Code" class="mono code-input" autocomplete="one-time-code" inputmode="numeric" spellcheck="false" autofocus />
+            <span asp-validation-for="Code"></span>
+        </div>
+
+        <button type="submit" class="btn primary">Bekræft og fortsæt</button>
+    </form>
+</section>
+<p class="auth-foot muted tiny"><a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Tilbage til login</a></p>

@@ -11,4 +11,8 @@ public class UserListItemViewModel
     public bool IsActive { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public bool IsCurrentUser { get; set; }
+    public bool TwoFactorEnabled { get; set; }
+
+    /// <summary>Kræver rollen totrinsbekræftelse (Security:RequireMfaForPrivilegedRoles)?</summary>
+    public bool TwoFactorRequired { get; set; }
 }

@@ -25,4 +25,9 @@ public class EditUsersViewModel
 
     /// <summary>Den indloggede brugers egen konto: rollen og aktiv-status kan ikke ændres. Fyldes i controlleren.</summary>
     public bool IsCurrentUser { get; set; }
+
+    /// <summary>Totrinsbekræftelse (kun til visning og knappen Nulstil). Fyldes i controlleren.</summary>
+    public bool TwoFactorEnabled { get; set; }
+
+    public DateTime? TwoFactorEnabledAt { get; set; }
 }

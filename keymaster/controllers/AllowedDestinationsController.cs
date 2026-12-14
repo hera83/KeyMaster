@@ -13,7 +13,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace keymaster.Controllers;
 
-/// <summary>Administration → Sikkerhed → Tilladte destinationer (SSRF-beskyttelsen). Alle ændringer skrives i revisionsloggen.</summary>
+/// <summary>
+/// Administration → Sikkerhed → Tilladte destinationer (SSRF-beskyttelsen). Alle ændringer skrives i revisionsloggen.
+/// Oprettelse, rettelse og sletning kræver et login eller en genbekræftelse inden for de sidste 15 minutter.
+/// </summary>
 [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
 public class AllowedDestinationsController(
     IAllowedDestinationRepository allowedDestinationRepository,
@@ -32,9 +35,11 @@ public class AllowedDestinationsController(
     }
 
     [HttpGet]
+    [RequireRecentAuthentication]
     public IActionResult Create() => View(new CreateAllowedDestinationsViewModel());
 
     [HttpPost]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Create(CreateAllowedDestinationsViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -55,6 +60,7 @@ public class AllowedDestinationsController(
     }
 
     [HttpGet]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
         var destination = await allowedDestinationRepository.GetByIdAsync(id, cancellationToken);
@@ -62,6 +68,7 @@ public class AllowedDestinationsController(
     }
 
     [HttpPost]
+    [RequireRecentAuthentication]
     public async Task<IActionResult> Edit(Guid id, EditAllowedDestinationsViewModel model, CancellationToken cancellationToken)
     {
         var existing = await allowedDestinationRepository.GetByIdAsync(id, cancellationToken);
@@ -98,6 +105,7 @@ public class AllowedDestinationsController(
 
     /// <summary>Sletter en destination. Bekræftelsesdialogen (km-confirm) kræver en begrundelse, som gemmes i revisionsloggen.</summary>
     [HttpPost]
+    [RequireRecentAuthentication(ReturnAction = nameof(Index))]
     public async Task<IActionResult> Delete(
         Guid id,
         [FromForm(Name = ConfirmTagHelper.ReasonField)] string? reason,

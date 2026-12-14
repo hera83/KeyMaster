@@ -1,0 +1,23 @@
+@model keymaster.ViewModels.Account.LoginRecoveryCodeAccountViewModel
+@{
+    ViewData["Title"] = "Gendannelseskode";
+}
+<section class="card auth-card">
+    <h1>Brug en gendannelseskode</h1>
+    <p class="muted">Skriv en af de gendannelseskoder, du fik, da du slog totrinsbekræftelse til. Hver kode kan kun bruges én gang.</p>
+    <form asp-action="LoginRecoveryCode" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+
+        <div class="field">
+            <label asp-for="RecoveryCode"></label>
+            <input asp-for="RecoveryCode" class="mono code-input" autocomplete="off" spellcheck="false" autofocus />
+            <span asp-validation-for="RecoveryCode"></span>
+        </div>
+
+        <button type="submit" class="btn primary">Log ind</button>
+    </form>
+</section>
+<p class="auth-foot muted tiny">
+    <a asp-action="LoginTwoFactor" asp-route-returnUrl="@Model.ReturnUrl">Brug en kode fra appen</a> · Har du hverken telefon eller koder, så bed en administrator nulstille din totrinsbekræftelse.
+</p>

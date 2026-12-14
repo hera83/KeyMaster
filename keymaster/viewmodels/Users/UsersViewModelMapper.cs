@@ -7,7 +7,7 @@ namespace keymaster.ViewModels.Users;
 
 public static class UsersViewModelMapper
 {
-    public static IndexUsersViewModel ToIndexUsersViewModel(this List<UserDto> users, Guid? currentUserId) => new()
+    public static IndexUsersViewModel ToIndexUsersViewModel(this List<UserDto> users, Guid? currentUserId, Func<UserRole, bool> twoFactorRequired) => new()
     {
         Users = users.Select(x => new UserListItemViewModel
         {
@@ -17,7 +17,9 @@ public static class UsersViewModelMapper
             Role = x.Role,
             IsActive = x.IsActive,
             LastLoginAt = x.LastLoginAt,
-            IsCurrentUser = x.Id == currentUserId
+            IsCurrentUser = x.Id == currentUserId,
+            TwoFactorEnabled = x.TwoFactorEnabled,
+            TwoFactorRequired = twoFactorRequired(x.Role)
         }).ToList()
     };
 
@@ -36,8 +38,18 @@ public static class UsersViewModelMapper
         DisplayName = user.DisplayName,
         Role = user.Role,
         IsActive = user.IsActive,
-        IsCurrentUser = user.Id == currentUserId
+        IsCurrentUser = user.Id == currentUserId,
+        TwoFactorEnabled = user.TwoFactorEnabled,
+        TwoFactorEnabledAt = user.TwoFactorEnabledAt
     };
+
+    /// <summary>Felterne, der kun vises, fyldes igen, når en POST fejler.</summary>
+    public static void FillDisplayFields(this EditUsersViewModel model, UserDto user)
+    {
+        model.UserName = user.UserName;
+        model.TwoFactorEnabled = user.TwoFactorEnabled;
+        model.TwoFactorEnabledAt = user.TwoFactorEnabledAt;
+    }
 
     public static UpdateUserDto ToUpdateUserDto(this EditUsersViewModel model) => new()
     {
@@ -84,6 +96,16 @@ public static class UsersViewModelMapper
         TargetType = AuditTargets.User,
         TargetId = user.Id.ToString(),
         TargetName = user.UserName
+    };
+
+    public static AuditRecord ToMfaResetAuditRecord(this UserDto user, AuditResult result, string? reason) => new()
+    {
+        Action = AuditActions.UserMfaReset,
+        Result = result,
+        TargetType = AuditTargets.User,
+        TargetId = user.Id.ToString(),
+        TargetName = user.UserName,
+        Reason = reason
     };
 
     public static AuditRecord ToDeletedAuditRecord(this UserDto user, AuditResult result, string? reason = null) => new()

@@ -12,4 +12,9 @@ public class UserDto
     public bool IsActive { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Har brugeren slået totrinsbekræftelse til (en bekræftet TOTP-hemmelighed)?</summary>
+    public bool TwoFactorEnabled { get; set; }
+
+    public DateTime? TwoFactorEnabledAt { get; set; }
 }

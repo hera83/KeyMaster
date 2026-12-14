@@ -1,0 +1,15 @@
+@model keymaster.ViewModels.Shared.TotpSetupViewModel
+@* Tilmelding: QR-kode og nøgle. Nøglen er en hemmelighed og vises kun, indtil tilmeldingen er bekræftet. *@
+<ol class="setup-steps">
+    <li>Åbn din authenticator-app (fx Microsoft Authenticator, Google Authenticator eller en password manager), og vælg at tilføje en konto.</li>
+    <li>Scan QR-koden. Kan du ikke scanne den, så skriv nøglen ind i hånden.</li>
+    <li>Skriv den 6-cifrede kode, som appen viser, i feltet nedenfor.</li>
+</ol>
+<div class="totp-setup">
+    @Html.Raw(Model.QrCodeSvg)
+    <div class="totp-key">
+        <small>Nøgle til manuel indtastning</small>
+        <code class="mono">@Model.SharedKey</code>
+        <small class="muted">Tidsbaseret, 6 cifre og 30 sekunder. Del aldrig nøglen med andre.</small>
+    </div>
+</div>

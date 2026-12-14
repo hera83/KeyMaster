@@ -65,6 +65,7 @@
                         <div class="menu-panel">
                             <div class="menu-heading">@displayName · @roleName</div>
                             <a class="menu-item" asp-controller="Account" asp-action="ChangePassword"><km-icon name="lock" />Skift adgangskode</a>
+                            <a class="menu-item" asp-controller="TwoFactor" asp-action="Index"><km-icon name="shield" />Totrinsbekræftelse</a>
                             <div class="menu-divider"></div>
                             <form asp-controller="Account" asp-action="Logout" method="post">
                                 <button type="submit" class="menu-item"><km-icon name="logout" />Log ud</button>

@@ -10,6 +10,8 @@ using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
+using keymaster.Managers.TwoFactor;
+using keymaster.Managers.TwoFactor.Interfaces;
 using keymaster.Repositories.AllowedDestinations;
 using keymaster.Repositories.AllowedDestinations.Interfaces;
 using keymaster.Repositories.AuditEntries;
@@ -153,7 +155,10 @@ appDb.DataSource = Path.Combine(builder.Environment.ContentRootPath, appDb.DataS
 Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
 builder.Services.AddDbContext<KeyMasterDbContext>(options => options.UseSqlite(appDb.ToString()));
 
-// Authentication (authentication.md): cookie-login
+// Totrinsbekræftelse og genbekræftelse (Security:RequireMfaForPrivilegedRoles og Security:ReauthenticationMinutes)
+builder.Services.AddSingleton(MfaSettings.From(builder.Configuration));
+
+// Authentication (authentication.md): cookie-login og mellemtrin-cookien til login med totrinsbekræftelse
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
     {
@@ -167,6 +172,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         options.EventsType = typeof(UserCookieEvents);
+    })
+    .AddCookie(TwoFactorAuthentication.Scheme, options =>
+    {
+        // Viser kun, at adgangskoden var rigtig. Giver ingen adgang, gælder i 5 minutter og forlænges ikke.
+        options.Cookie.Name = TwoFactorAuthentication.CookieName;
+        options.Cookie.Path = "/Account";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TwoFactorAuthentication.Lifetime;
+        options.SlidingExpiration = false;
     });
 
 builder.Services.AddScoped<UserCookieEvents>();
@@ -197,6 +213,7 @@ builder.Services.AddScoped<IAllowedDestinationRepository, AllowedDestinationRepo
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
 
 // Managers
+builder.Services.AddScoped<ITwoFactorManager, TwoFactorManager>();
 
 // Eksterne services
 

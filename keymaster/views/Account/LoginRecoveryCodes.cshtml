@@ -1,0 +1,11 @@
+@model keymaster.ViewModels.Shared.RecoveryCodesViewModel
+@{
+    ViewData["Title"] = "Dine gendannelseskoder";
+}
+<section class="card auth-card stack">
+    <div>
+        <h1>Totrinsbekræftelse er slået til</h1>
+        <p class="muted">Fremover logger du ind med adgangskode og en kode fra appen.</p>
+    </div>
+    <partial name="_RecoveryCodeList" model="Model" />
+</section>

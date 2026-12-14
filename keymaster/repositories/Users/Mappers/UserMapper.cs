@@ -15,7 +15,17 @@ public static class UserMapper
         Role = x.Role,
         IsActive = x.IsActive,
         LastLoginAt = x.LastLoginAt,
-        CreatedAt = x.CreatedAt
+        CreatedAt = x.CreatedAt,
+        TwoFactorEnabled = x.TotpSecretId != null,
+        TwoFactorEnabledAt = x.TwoFactorEnabledAt
+    };
+
+    public static readonly Expression<Func<User, UserTwoFactorDto>> ToTwoFactorDtoExpression = x => new UserTwoFactorDto
+    {
+        UserId = x.Id,
+        TotpSecretId = x.TotpSecretId,
+        PendingTotpSecretId = x.PendingTotpSecretId,
+        TwoFactorEnabledAt = x.TwoFactorEnabledAt
     };
 
     private static readonly Func<User, UserDto> CompiledToDto = ToDtoExpression.Compile();
@@ -29,6 +39,12 @@ public static class UserMapper
         DisplayName = dto.DisplayName.Trim(),
         Role = dto.Role,
         IsActive = true
+    };
+
+    public static UserRecoveryCode ToRecoveryCode(this string codeHash, Guid userId) => new()
+    {
+        UserId = userId,
+        CodeHash = codeHash
     };
 
     public static void ApplyTo(this UpdateUserDto dto, User entity)

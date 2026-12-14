@@ -1,0 +1,23 @@
+@model keymaster.ViewModels.TwoFactor.SetupTwoFactorViewModel
+@{
+    ViewData["Title"] = "Slå totrinsbekræftelse til";
+}
+<km-page-header title="Slå totrinsbekræftelse til" description="Tilføj KeyMaster i din authenticator-app, og bekræft med en kode." />
+
+<section class="card narrow stack">
+    <partial name="_TotpSetup" model="Model.Setup" />
+    <form asp-action="Setup" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+
+        <div class="field">
+            <label asp-for="Code"></label>
+            <input asp-for="Code" class="mono code-input" autocomplete="one-time-code" inputmode="numeric" spellcheck="false" autofocus />
+            <span asp-validation-for="Code"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Bekræft</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

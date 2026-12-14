@@ -1,0 +1,73 @@
+@model keymaster.ViewModels.TwoFactor.IndexTwoFactorViewModel
+@{
+    ViewData["Title"] = "Totrinsbekræftelse";
+}
+<km-page-header title="Totrinsbekræftelse" description="Beskyt din konto med en kode fra en authenticator-app, når du logger ind og før kritiske handlinger." />
+
+<div class="stack narrow">
+    @if (Model.Enabled)
+    {
+        <section class="card stack">
+            <div class="kv">
+                <div><small>Status</small><span><km-badge tone="green" icon="check">Slået til</km-badge></span></div>
+                <div><small>Slået til</small><span><km-time value="@Model.EnabledAt" /></span></div>
+                <div>
+                    <small>Gendannelseskoder</small>
+                    <span>
+                        @if (Model.RemainingRecoveryCodes <= 3)
+                        {
+                            <km-badge tone="amber" icon="alert">@Model.RemainingRecoveryCodes ubrugte</km-badge>
+                        }
+                        else
+                        {
+                            <span>@Model.RemainingRecoveryCodes ubrugte</span>
+                        }
+                    </span>
+                </div>
+            </div>
+            @if (Model.RemainingRecoveryCodes <= 3)
+            {
+                <km-alert tone="warning" title="Du har få gendannelseskoder tilbage">
+                    Lav nye koder, så du kan logge ind, hvis du mister din telefon.
+                </km-alert>
+            }
+            <div class="actions-row">
+                <km-confirm action="@Url.Action("RegenerateRecoveryCodes")"
+                            button-text="Lav nye gendannelseskoder" button-icon="refresh" button-class="btn"
+                            title="Lav nye gendannelseskoder"
+                            consequence="Dine nuværende gendannelseskoder holder op med at virke med det samme. Du får 10 nye, som kun vises én gang."
+                            confirm-text="Lav nye koder"
+                            tone="primary" />
+                @if (!Model.Required)
+                {
+                    <km-confirm action="@Url.Action("Disable")"
+                                button-text="Slå fra" button-icon="x" button-class="btn"
+                                title="Slå totrinsbekræftelse fra"
+                                consequence="Du logger herefter ind med adgangskode alene, og dine gendannelseskoder holder op med at virke."
+                                confirm-text="Slå totrinsbekræftelse fra" />
+                }
+            </div>
+            @if (Model.Required)
+            {
+                <p class="muted small">Din rolle kræver totrinsbekræftelse, så den kan ikke slås fra. Mister du telefonen og dine gendannelseskoder, kan en administrator nulstille den.</p>
+            }
+        </section>
+    }
+    else
+    {
+        <km-alert tone="@(Model.Required ? "warning" : "info")" title="@(Model.Required ? "Din rolle kræver totrinsbekræftelse" : "Totrinsbekræftelse er ikke slået til")">
+            Når den er slået til, skal du ud over adgangskoden skrive en kode fra en authenticator-app, når du logger ind.
+        </km-alert>
+        <section class="card">
+            <a class="btn primary" asp-action="Setup"><km-icon name="shield" />Slå totrinsbekræftelse til</a>
+        </section>
+    }
+
+    <km-card title="Sådan virker det">
+        <ul class="bullets">
+            <li>Appen viser en ny 6-cifret kode hvert 30. sekund. En kode kan kun bruges én gang.</li>
+            <li>Gendannelseskoderne bruges, hvis du ikke har din telefon. Hver kode virker én gang.</li>
+            <li>Kritiske handlinger, fx at ændre roller eller tilladte destinationer, kræver, at du har logget ind eller bekræftet din identitet inden for de sidste 15 minutter.</li>
+        </ul>
+    </km-card>
+</div>

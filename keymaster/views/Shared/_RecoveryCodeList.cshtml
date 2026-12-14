@@ -1,0 +1,16 @@
+@model keymaster.ViewModels.Shared.RecoveryCodesViewModel
+@* Nye gendannelseskoder. Vises kun i svaret på den POST, der lavede dem. Siden sendes med Cache-Control: no-store. *@
+<km-alert tone="warning" title="Gem dine gendannelseskoder nu">
+    Koderne vises kun denne ene gang. Hver kode kan bruges én gang, hvis du mister adgangen til din authenticator-app. Gem dem et sikkert sted, fx i en password manager.
+</km-alert>
+<ol class="recovery-codes mono" aria-label="Gendannelseskoder">
+    @foreach (var code in Model.Codes)
+    {
+        <li>@code</li>
+    }
+</ol>
+<textarea id="recovery-codes-text" class="visually-hidden" readonly tabindex="-1" aria-hidden="true">@string.Join("\n", Model.Codes)</textarea>
+<div class="form-actions">
+    <button type="button" class="btn" data-copy-target="recovery-codes-text"><km-icon name="copy" /><span>Kopiér koderne</span></button>
+    <a class="btn primary" href="@Model.ContinueUrl">@Model.ContinueText</a>
+</div>
