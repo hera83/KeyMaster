@@ -76,6 +76,16 @@ using keymaster.Repositories.Incidents;
 using keymaster.Repositories.Incidents.Interfaces;
 using keymaster.Repositories.MaintenanceWindows;
 using keymaster.Repositories.MaintenanceWindows.Interfaces;
+using keymaster.Managers.Mail;
+using keymaster.Managers.Mail.Interfaces;
+using keymaster.Repositories.EmailTemplates;
+using keymaster.Repositories.EmailTemplates.Interfaces;
+using keymaster.Repositories.NotificationJobs;
+using keymaster.Repositories.NotificationJobs.Interfaces;
+using keymaster.Repositories.SmtpConfigurations;
+using keymaster.Repositories.SmtpConfigurations.Interfaces;
+using keymaster.Services.Smtp;
+using keymaster.Services.Smtp.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -284,6 +294,9 @@ builder.Services.AddScoped<IMcpToolTestRepository, McpToolTestRepository>();
 builder.Services.AddScoped<IAlarmRuleRepository, AlarmRuleRepository>();
 builder.Services.AddScoped<IIncidentRepository, IncidentRepository>();
 builder.Services.AddScoped<IMaintenanceWindowRepository, MaintenanceWindowRepository>();
+builder.Services.AddScoped<ISmtpConfigurationRepository, SmtpConfigurationRepository>();
+builder.Services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
+builder.Services.AddScoped<INotificationJobRepository, NotificationJobRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -298,6 +311,7 @@ builder.Services.AddScoped<IMcpManager, McpManager>();
 builder.Services.AddScoped<IHealthManager, HealthManager>();
 builder.Services.AddScoped<IIncidentManager, IncidentManager>();
 builder.Services.AddScoped<IAlarmManager, AlarmManager>();
+builder.Services.AddScoped<IMailManager, MailManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
@@ -307,6 +321,9 @@ builder.Services.AddScoped<IKeyControllerService, KeyControllerService>();
 builder.Services.AddScoped<IHttpMonitorService, HttpMonitorService>();
 // McpMonitor (MCP-protokol, katalog og tool-test) bruger OutboundClients.Monitor via OutboundStreamingClient.
 builder.Services.AddScoped<IMcpMonitorService, McpMonitorService>();
+// Smtp (light uden HTTP, MailKit) sender én mail pr. kald. Forbindelsen og adgangskoden kommer pr. kald fra MailManager, og
+// forbindelsen åbnes gennem OutboundPolicy med formålet Smtp.
+builder.Services.AddScoped<ISmtpService, SmtpService>();
 
 // Workers
 // LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra
@@ -314,6 +331,7 @@ builder.Services.AddScoped<IMcpMonitorService, McpMonitorService>();
 var workerSettings = WorkerSettings.From(builder.Configuration);
 builder.Services.AddSingleton(workerSettings);
 builder.Services.AddSingleton(MonitoringSettings.From(builder.Configuration));
+builder.Services.AddSingleton(MailSettings.From(builder.Configuration));
 builder.Services.AddHostedService<LogCleanupWorker>();
 if (workerSettings.Enabled)
 {
@@ -321,6 +339,7 @@ if (workerSettings.Enabled)
     builder.Services.AddHostedService<MonitorSchedulerWorker>();
     builder.Services.AddHostedService<MonitorRetentionWorker>();
     builder.Services.AddHostedService<AlarmWorker>();
+    builder.Services.AddHostedService<MailQueueWorker>();
 }
 
 var app = builder.Build();

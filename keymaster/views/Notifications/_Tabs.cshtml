@@ -1,0 +1,9 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+}
+<km-tabs label="Notifikationer">
+    <a class="tab" asp-controller="Notifications" asp-action="Index" km-active="@(controller == "Notifications" && action == "Index")">Mailkø</a>
+    <a class="tab" asp-controller="Notifications" asp-action="History" km-active="@(controller == "Notifications" && action == "History")">Historik</a>
+    <a class="tab" asp-controller="EmailTemplates" asp-action="Index" km-active="@(controller == "EmailTemplates")">Skabeloner</a>
+</km-tabs>

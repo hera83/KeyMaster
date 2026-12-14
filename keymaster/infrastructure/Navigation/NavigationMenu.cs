@@ -21,13 +21,14 @@ public static class NavigationMenu
         new("Drift",
         [
             new("Overvågning", "Monitoring", "Index", "activity", null, ["Monitoring"]),
-            new("Alarmer", "Alarms", "Index", "alert", null, ["Alarms", "AlarmRules", "Maintenance"])
+            new("Alarmer", "Alarms", "Index", "alert", null, ["Alarms", "AlarmRules", "Maintenance"]),
+            new("Notifikationer", "Notifications", "Index", "bell", AuthorizationPolicies.Operations, ["Notifications", "EmailTemplates"])
         ]),
         new("System",
         [
             new("Revisionslog", "Audit", "Index", "history", AuthorizationPolicies.AdminOnly, ["Audit"]),
             new("Brugere", "Users", "Index", "users", AuthorizationPolicies.AdminOnly, ["Users"]),
-            new("Administration", "AllowedDestinations", "Index", "settings", AuthorizationPolicies.AdminOnly, ["AllowedDestinations"])
+            new("Administration", "AllowedDestinations", "Index", "settings", AuthorizationPolicies.AdminOnly, ["AllowedDestinations", "SmtpSettings"])
         ])
     ];
 }

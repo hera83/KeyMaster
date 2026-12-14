@@ -1,0 +1,50 @@
+@model keymaster.ViewModels.Notifications.HistoryNotificationsViewModel
+@{
+    ViewData["Title"] = "Historik – Notifikationer";
+}
+<km-page-header title="Notifikationer" description="Alle mails, nyeste først: sendte, fejlede, annullerede og dem, der stadig venter." />
+<partial name="_Tabs" />
+
+<section class="card">
+    <km-filter-bar label="Filtrér historikken" class="labeled">
+        <div class="toolbar-field">
+            <label for="history-q">Søg</label>
+            <input type="search" id="history-q" name="q" value="@Model.Q" placeholder="Modtager, emne eller service…" />
+        </div>
+        <div class="toolbar-field">
+            <label for="history-state">Tilstand</label>
+            <select id="history-state" name="state">
+                <option value="">Alle tilstande</option>
+                @foreach (var option in Model.StateOptions)
+                {
+                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                }
+            </select>
+        </div>
+        <div class="toolbar-field">
+            <label for="history-from">Fra</label>
+            <input type="date" id="history-from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="toolbar-field">
+            <label for="history-to">Til og med</label>
+            <input type="date" id="history-to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="toolbar-actions">
+            <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+            @if (Model.HasFilter)
+            {
+                <a class="btn" asp-action="History">Nulstil</a>
+            }
+        </div>
+    </km-filter-bar>
+
+    @if (Model.Items.Count == 0)
+    {
+        <km-state kind="empty" title="@(Model.HasFilter ? "Ingen mails passer til filteret" : "Ingen mails endnu")" icon="mail" />
+    }
+    else
+    {
+        <partial name="_List" model="Model.Items" />
+        <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+    }
+</section>

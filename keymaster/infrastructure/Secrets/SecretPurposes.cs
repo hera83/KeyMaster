@@ -11,4 +11,7 @@ public static class SecretPurposes
 
     /// <summary>En services valgfri overvågningsnøgle til REST- og MCP-checks (ServiceCredential med formålet Monitor).</summary>
     public const string ServiceMonitorKey = "service.monitor-key";
+
+    /// <summary>Adgangskoden til KeyMasters SMTP-server (SmtpConfiguration.PasswordSecretId).</summary>
+    public const string SmtpPassword = "smtp.password";
 }

@@ -1,0 +1,35 @@
+@model keymaster.ViewModels.SmtpSettings.TestMailSmtpSettingsViewModel
+@{
+    ViewData["Title"] = "Send testmail";
+}
+<p class="crumbs"><a asp-action="Index">E-mail (SMTP)</a> / Send testmail</p>
+<km-page-header title="Send testmail" description="Sender en mail med det samme med ét forsøg og uden genforsøg, så du kan se, om SMTP virker." />
+
+<section class="card narrow">
+    @if (!Model.IsConfigured)
+    {
+        <km-state kind="not-configured" title="SMTP er ikke sat op" icon="mail">
+            Udfyld SMTP-server og afsender, før du sender en testmail. <a asp-action="Index">Gå til E-mail (SMTP)</a>
+        </km-state>
+    }
+    else
+    {
+        <div class="kv">
+            <div><small>Server</small><span class="mono">@Model.ServerText</span></div>
+            <div><small>Afsender</small><span>@Model.SenderText</span></div>
+        </div>
+        <form asp-action="TestMail" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <div class="field">
+                <label asp-for="Recipient"></label>
+                <input asp-for="Recipient" type="email" autocomplete="email" placeholder="dig@example.com" spellcheck="false" />
+                <span asp-validation-for="Recipient"></span>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn primary"><km-icon name="mail" />Send testmail</button>
+                <a class="btn" asp-action="Index">Annullér</a>
+            </div>
+        </form>
+        <p class="muted tiny">Resultatet vises på mailens side under Notifikationer, og handlingen skrives i revisionsloggen.</p>
+    }
+</section>

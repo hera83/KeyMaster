@@ -9,5 +9,8 @@ public enum OutboundProbeOutcome
     Blocked,
 
     /// <summary>Adressen er tilladt, men forbindelsen mislykkedes (DNS, forbindelse, TLS eller timeout).</summary>
-    Failed
+    Failed,
+
+    /// <summary>Adressen er tilladt, men formålet bruger ikke HTTP (SMTP), så der er ikke sendt noget. SMTP testes med en testmail.</summary>
+    AllowedNotSent
 }

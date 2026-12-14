@@ -66,6 +66,12 @@ public static class AuditActions
     public const string MaintenanceCreated = "maintenance.created";
     public const string MaintenanceEnded = "maintenance.ended";
 
+    public const string SmtpSettingsChanged = "smtp.settings_changed";
+    public const string EmailTemplateUpdated = "email_template.updated";
+    public const string MailRetried = "mail.retried";
+    public const string MailCancelled = "mail.cancelled";
+    public const string MailTestSent = "mail.test_sent";
+
     private static readonly Dictionary<string, string> Names = new()
     {
         [Login] = "Login",
@@ -119,7 +125,12 @@ public static class AuditActions
         [AlarmRuleUpdated] = "Alarmregel rettet",
         [AlarmRuleDeleted] = "Alarmregel slettet",
         [MaintenanceCreated] = "Vedligeholdelse planlagt",
-        [MaintenanceEnded] = "Vedligeholdelse afsluttet"
+        [MaintenanceEnded] = "Vedligeholdelse afsluttet",
+        [SmtpSettingsChanged] = "SMTP-indstillinger ændret",
+        [EmailTemplateUpdated] = "E-mailskabelon rettet",
+        [MailRetried] = "Mail sendt igen",
+        [MailCancelled] = "Mail annulleret",
+        [MailTestSent] = "Testmail sendt"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

@@ -1,0 +1,7 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<km-tabs label="Administration">
+    <a class="tab" asp-controller="AllowedDestinations" asp-action="Index" km-active="@(controller == "AllowedDestinations")">Tilladte destinationer</a>
+    <a class="tab" asp-controller="SmtpSettings" asp-action="Index" km-active="@(controller == "SmtpSettings")">E-mail (SMTP)</a>
+</km-tabs>

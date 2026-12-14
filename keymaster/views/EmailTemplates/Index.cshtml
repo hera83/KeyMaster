@@ -1,0 +1,41 @@
+@model keymaster.ViewModels.EmailTemplates.IndexEmailTemplatesViewModel
+@{
+    ViewData["Title"] = "Skabeloner – Notifikationer";
+}
+<km-page-header title="Notifikationer" description="Skabelonerne til KeyMasters mails. Variabler skrives som {{navn}} og udfyldes, når mailen lægges i kø." />
+<partial name="~/views/Notifications/_Tabs.cshtml" />
+
+<section class="card">
+    <div class="table-wrap">
+        <table>
+            <caption class="visually-hidden">E-mailskabeloner</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Skabelon</th>
+                    <th scope="col">Emne</th>
+                    <th scope="col">Version</th>
+                    <th scope="col">Ændret</th>
+                    <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="strong">@item.TypeText</td>
+                        <td class="mono small">@item.Subject</td>
+                        <td>@item.Version</td>
+                        <td><km-time value="@item.UpdatedAt" /></td>
+                        <td class="actions">
+                            @if (Model.IsAdmin)
+                            {
+                                <a class="btn small" asp-action="Edit" asp-route-id="@item.Id" aria-label="Redigér skabelonen @item.TypeText"><km-icon name="edit" />Redigér</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<p class="footnote">Kun administratorer kan rette skabelonerne. En rettelse gælder for nye mails. Mails i køen beholder den tekst, de blev lagt i kø med.</p>

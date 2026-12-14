@@ -1,0 +1,93 @@
+@model keymaster.ViewModels.Notifications.DetailsNotificationsViewModel
+@{
+    ViewData["Title"] = $"Mail – {Model.Subject}";
+}
+<p class="crumbs"><a asp-action="Index">Notifikationer</a> / <a asp-action="History">Historik</a> / Mail</p>
+<km-page-header title="@Model.Subject" description="@($"{Model.TemplateText} · {Model.SourceText}")">
+    @if (Model.CanRetry)
+    {
+        <km-confirm action="@Url.Action("Retry", new { id = Model.Id })" button-text="Send igen" button-icon="refresh" button-class="btn primary"
+                    title="Send mailen igen?" consequence="Mailen lægges i kø igen med nye forsøg og sendes med det samme, når SMTP er sat op. Modtageren kan få den to gange, hvis den tidligere kom frem." confirm-text="Send igen" />
+    }
+    @if (Model.CanCancel)
+    {
+        <km-confirm action="@Url.Action("Cancel", new { id = Model.Id })" button-text="Annullér" button-icon="x" button-class="btn danger"
+                    title="Annullér mailen?" consequence="Mailen bliver ikke sendt. Det kan ikke fortrydes, men en ny notifikation kan stadig lægges i kø." confirm-text="Annullér mailen" tone="danger" require-reason="true" />
+    }
+</km-page-header>
+
+<div class="stack">
+    @if (Model.LastError is not null && Model.SentAt is null)
+    {
+        <km-alert tone="@(Model.CanRetry ? "danger" : "warning")" title="Seneste fejl">@Model.LastError</km-alert>
+    }
+
+    <div class="grid g2">
+        <km-card title="Mail">
+            <div class="kv">
+                <div><small>Modtager</small><span class="mono">@Model.Recipient</span></div>
+                <div><small>Service</small><span>@if (Model.ServiceId is not null) { <a asp-controller="Services" asp-action="Details" asp-route-id="@Model.ServiceId">@Model.ServiceText</a> } else { @Model.ServiceText }</span></div>
+                <div><small>Tilstand</small><span><km-badge tone="@Model.StateTone">@Model.StateText</km-badge></span></div>
+                <div><small>Forsøg</small><span>@Model.AttemptsText</span></div>
+                <div><small>Oprettet</small><span><km-time value="@Model.CreatedAt" format="full" /></span></div>
+                <div><small>Forfalder</small><span><km-time value="@Model.DueAt" format="full" /></span></div>
+                <div><small>Næste forsøg</small><span><km-time value="@Model.NextAttemptAt" format="full" fallback="–" /></span></div>
+                <div><small>Sendt</small><span><km-time value="@Model.SentAt" format="full" fallback="Ikke endnu" /></span></div>
+                <div><small>Fejlkode</small><span class="mono">@(Model.ErrorCode ?? "–")</span></div>
+                <div><small>Message-ID</small><span class="mono small">@(Model.MessageId ?? "–")</span></div>
+            </div>
+        </km-card>
+
+        <km-card title="Indhold (tekstudgaven)">
+            <pre class="code prewrap">@Model.TextBody</pre>
+            <p class="muted tiny">HTML-udgaven laves ud fra teksten. Variablerne er udfyldt, da mailen blev lagt i kø.</p>
+        </km-card>
+    </div>
+
+    <km-card title="Forsøg">
+        @if (Model.Attempts.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen forsøg endnu" icon="clock">Mailen sendes, når den forfalder, og SMTP er sat op.</km-state>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Forsøg på at sende mailen</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Tid</th>
+                            <th scope="col">Udfald</th>
+                            <th scope="col">SMTP-kode</th>
+                            <th scope="col">Besked</th>
+                            <th scope="col">Varighed</th>
+                            <th scope="col">Af</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var attempt in Model.Attempts)
+                        {
+                            <tr>
+                                <td>@attempt.Number</td>
+                                <td><km-time value="@attempt.StartedAt" format="full" /></td>
+                                <td>
+                                    <km-badge tone="@attempt.OutcomeTone">@attempt.OutcomeText</km-badge>
+                                    @if (attempt.ErrorCode is not null)
+                                    {
+                                        <div class="muted small mono">@attempt.ErrorCode</div>
+                                    }
+                                </td>
+                                <td class="mono">@(attempt.SmtpStatusText ?? "–")</td>
+                                <td class="prewrap">@(attempt.Message ?? "–")</td>
+                                <td>@attempt.DurationText</td>
+                                <td>@attempt.Actor</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </km-card>
+</div>
+<p class="footnote">Teksten fra SMTP-serveren er redigeret, så hemmeligheder ikke vises. Mails til services, du ikke har adgang til, vises ikke.</p>

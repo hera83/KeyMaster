@@ -36,6 +36,9 @@
             case OutboundProbeOutcome.Reached:
                 <km-alert tone="success" title="KeyMaster kan nå adressen">@result.Message</km-alert>
                 break;
+            case OutboundProbeOutcome.AllowedNotSent:
+                <km-alert tone="info" title="Adressen er tilladt">@result.Message</km-alert>
+                break;
             case OutboundProbeOutcome.Blocked:
                 <km-alert tone="danger" title="Blokeret">@result.Message</km-alert>
                 break;

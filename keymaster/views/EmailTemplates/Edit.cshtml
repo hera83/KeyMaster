@@ -1,0 +1,74 @@
+@model keymaster.ViewModels.EmailTemplates.EditEmailTemplatesViewModel
+@using keymaster.Controllers
+@{
+    ViewData["Title"] = $"Redigér skabelon – {Model.TypeText}";
+}
+<p class="crumbs"><a asp-controller="Notifications" asp-action="Index">Notifikationer</a> / <a asp-action="Index">Skabeloner</a> / @Model.TypeText</p>
+<km-page-header title="@($"Redigér skabelon: {Model.TypeText}")" description="@($"Version {Model.Version}. Forhåndsvis viser mailen med eksempeldata uden at gemme.")" />
+
+<div class="grid g2">
+    <section class="card">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="ConcurrencyStamp" />
+            <div class="field">
+                <label asp-for="Subject"></label>
+                <input asp-for="Subject" autocomplete="off" spellcheck="false" />
+                <span asp-validation-for="Subject"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Body"></label>
+                <textarea asp-for="Body" rows="16" spellcheck="false" class="mono"></textarea>
+                <span asp-validation-for="Body"></span>
+                <p class="muted tiny">Ren tekst. En tom linje giver et nyt afsnit, og adresser, der starter med http, bliver til links i HTML-udgaven. Skriv aldrig nøgler eller adgangskoder i en skabelon.</p>
+            </div>
+            <div class="form-actions">
+                <button type="submit" name="command" value="@EmailTemplatesController.PreviewCommand" class="btn"><km-icon name="eye" />Forhåndsvis</button>
+                <button type="submit" class="btn primary">Gem</button>
+                <a class="btn" asp-action="Index">Annullér</a>
+            </div>
+        </form>
+    </section>
+
+    <div class="stack">
+        <km-card title="Forhåndsvisning">
+            @if (Model.PreviewSubject is null)
+            {
+                <p class="muted">Klik Forhåndsvis for at se mailen med eksempeldata.</p>
+            }
+            else
+            {
+                <div class="kv">
+                    <div><small>Emne</small><span class="strong">@Model.PreviewSubject</span></div>
+                </div>
+                <pre class="code prewrap">@Model.PreviewText</pre>
+            }
+        </km-card>
+
+        <km-card title="Tilladte variabler">
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Variabler i skabelonen</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Variabel</th>
+                            <th scope="col">Betydning</th>
+                            <th scope="col">Eksempel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var variable in Model.Variables)
+                        {
+                            <tr>
+                                <td class="mono">@variable.Name</td>
+                                <td>@variable.Description</td>
+                                <td class="muted small">@variable.Sample</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted tiny">En variabel uden værdi bliver til "–". Ukendte variabler kan ikke gemmes.</p>
+        </km-card>
+    </div>
+</div>

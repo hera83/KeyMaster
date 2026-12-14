@@ -1,0 +1,78 @@
+@model keymaster.ViewModels.Notifications.IndexNotificationsViewModel
+@{
+    ViewData["Title"] = "Notifikationer";
+}
+<km-page-header title="Notifikationer" description="Mails fra KeyMaster om hændelser og nøgler. Mailkøen sender dem i baggrunden og prøver igen ved midlertidige fejl.">
+    @if (Model.IsAdmin)
+    {
+        <a class="btn" asp-controller="SmtpSettings" asp-action="TestMail"><km-icon name="mail" />Send testmail</a>
+        <a class="btn" asp-controller="SmtpSettings" asp-action="Index"><km-icon name="settings" />SMTP-indstillinger</a>
+    }
+</km-page-header>
+<partial name="_Tabs" />
+
+<div class="stack">
+    @if (!Model.IsConfigured)
+    {
+        <km-alert tone="warning" title="SMTP er ikke sat op">
+            Mails venter i køen, indtil en administrator har udfyldt SMTP-server og afsender under Administration → E-mail (SMTP).
+            @if (Model.IsAdmin)
+            {
+                <a asp-controller="SmtpSettings" asp-action="Index">Sæt SMTP op</a>
+            }
+        </km-alert>
+    }
+
+    <div class="grid g4">
+        @foreach (var kpi in Model.Kpis)
+        {
+            <km-kpi label="@kpi.Label" value="@kpi.Value" detail="@kpi.Detail" icon="@kpi.Icon" tone="@kpi.Tone" href="@Url.Action("Index", new { state = kpi.State })" />
+        }
+    </div>
+
+    <section class="card">
+        <km-filter-bar label="Filtrér mailkøen" class="labeled">
+            <div class="toolbar-field">
+                <label for="queue-q">Søg</label>
+                <input type="search" id="queue-q" name="q" value="@Model.Q" placeholder="Modtager, emne eller service…" />
+            </div>
+            <div class="toolbar-field">
+                <label for="queue-state">Tilstand</label>
+                <select id="queue-state" name="state">
+                    <option value="">Alle i køen</option>
+                    @foreach (var option in Model.StateOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="toolbar-actions">
+                <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+                @if (Model.HasFilter)
+                {
+                    <a class="btn" asp-action="Index">Nulstil</a>
+                }
+            </div>
+        </km-filter-bar>
+
+        @if (Model.Items.Count == 0)
+        {
+            @if (Model.HasFilter)
+            {
+                <km-state kind="empty" title="Ingen mails passer til filteret" icon="search" />
+            }
+            else
+            {
+                <km-state kind="empty" title="Mailkøen er tom" icon="inbox">
+                    Alle mails er sendt. Sendte, fejlede og annullerede mails står under Historik.
+                </km-state>
+            }
+        }
+        else
+        {
+            <partial name="_List" model="Model.Items" />
+            <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+        }
+    </section>
+</div>
+<p class="footnote">En midlertidig fejl prøves igen efter 1, 5, 30 og 120 minutter. Efter 5 forsøg, eller ved en permanent fejl, bliver mailen Opgivet og kan sendes igen fra detaljerne. Levering kan ikke garanteres: efter et nedbrud under afsendelsen kan en mail komme to gange.</p>

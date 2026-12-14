@@ -1,0 +1,62 @@
+@model List<keymaster.ViewModels.Notifications.NotificationListItemViewModel>
+<div class="table-wrap">
+    <table>
+        <caption class="visually-hidden">Mails</caption>
+        <thead>
+            <tr>
+                <th scope="col">Mail</th>
+                <th scope="col">Modtager</th>
+                <th scope="col">Service</th>
+                <th scope="col">Tilstand</th>
+                <th scope="col">Forsøg</th>
+                <th scope="col">Tid</th>
+                <th scope="col" class="actions"><span class="visually-hidden">Detaljer</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>
+                        <a class="strong" asp-controller="Notifications" asp-action="Details" asp-route-id="@item.Id">@item.Subject</a>
+                        <div class="muted small">@item.TemplateText · @item.SourceText</div>
+                    </td>
+                    <td class="mono small">@item.Recipient</td>
+                    <td>
+                        @if (item.ServiceId is not null)
+                        {
+                            <a asp-controller="Services" asp-action="Details" asp-route-id="@item.ServiceId">@item.ServiceText</a>
+                        }
+                        else
+                        {
+                            <span class="muted">@item.ServiceText</span>
+                        }
+                    </td>
+                    <td>
+                        <km-badge tone="@item.StateTone">@item.StateText</km-badge>
+                        @if (item.ErrorCode is not null)
+                        {
+                            <div class="muted small mono">@item.ErrorCode</div>
+                        }
+                    </td>
+                    <td>@item.AttemptsText</td>
+                    <td>
+                        @if (item.SentAt is not null)
+                        {
+                            <span>Sendt <km-time value="@item.SentAt" /></span>
+                        }
+                        else if (item.NextAttemptAt is not null)
+                        {
+                            <span>Næste <km-time value="@item.NextAttemptAt" /></span>
+                        }
+                        else
+                        {
+                            <km-time value="@item.CreatedAt" />
+                        }
+                    </td>
+                    <td class="actions"><a class="btn small" asp-controller="Notifications" asp-action="Details" asp-route-id="@item.Id" aria-label="Detaljer for mailen @item.Subject">Detaljer</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

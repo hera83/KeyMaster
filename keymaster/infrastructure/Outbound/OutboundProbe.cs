@@ -23,6 +23,17 @@ public class OutboundProbe(OutboundPolicy policy, IHttpClientFactory httpClientF
         }
 
         var addresses = decision.Addresses.Select(x => x.ToString()).ToList();
+        if (OutboundClients.All.All(x => x.Purpose != purpose))
+        {
+            // SMTP har ingen HTTP-klient. Reglerne er kontrolleret, men der sendes ingen GET til en mailserver.
+            return new OutboundProbeResult
+            {
+                Outcome = OutboundProbeOutcome.AllowedNotSent,
+                Message = $"{decision.Reason} Der er ikke sendt noget. Test SMTP-forbindelsen med Send testmail under Notifikationer.",
+                Addresses = addresses
+            };
+        }
+
         using var client = httpClientFactory.CreateClient(OutboundClients.NameFor(purpose));
         var started = Stopwatch.GetTimestamp();
         try

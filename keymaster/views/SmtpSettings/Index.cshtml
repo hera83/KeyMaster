@@ -1,0 +1,97 @@
+@model keymaster.ViewModels.SmtpSettings.IndexSmtpSettingsViewModel
+@{
+    ViewData["Title"] = "E-mail (SMTP)";
+}
+<km-page-header title="E-mail (SMTP)" description="Administration · Notifikationer. Den SMTP-server, KeyMaster sender sine mails gennem.">
+    <a class="btn" asp-action="TestMail"><km-icon name="mail" />Send testmail</a>
+    <a class="btn" asp-controller="Notifications" asp-action="Index"><km-icon name="inbox" />Mailkø</a>
+</km-page-header>
+<partial name="_AdminTabs" />
+
+<div class="grid g2">
+    <section class="card">
+        <form asp-action="Index" method="post" class="form-stack" autocomplete="off">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="ConcurrencyStamp" />
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="Host"></label>
+                    <input asp-for="Host" placeholder="smtp.example.com" spellcheck="false" />
+                    <span asp-validation-for="Host"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Port"></label>
+                    <input asp-for="Port" type="number" min="1" max="65535" />
+                    <span asp-validation-for="Port"></span>
+                </div>
+                <div class="field full">
+                    <label asp-for="Security"></label>
+                    <select asp-for="Security">
+                        @foreach (var option in Model.SecurityOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Security"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="UserName"></label>
+                    <input asp-for="UserName" autocomplete="off" spellcheck="false" />
+                    <span asp-validation-for="UserName"></span>
+                    <p class="muted tiny">Tomt felt: ingen login (fx en intern relay-server).</p>
+                </div>
+                <div class="field">
+                    <label asp-for="NewPassword"></label>
+                    <input asp-for="NewPassword" autocomplete="new-password" />
+                    <span asp-validation-for="NewPassword"></span>
+                    <p class="muted tiny">@(Model.HasPassword ? "En adgangskode er gemt i secret store. Lad feltet være tomt for at beholde den." : "Ingen adgangskode er gemt.")</p>
+                </div>
+                @if (Model.HasPassword)
+                {
+                    <div class="field full">
+                        <label class="checkline"><input asp-for="RemovePassword" /> @Html.DisplayNameFor(m => m.RemovePassword)</label>
+                    </div>
+                }
+                <div class="field">
+                    <label asp-for="SenderAddress"></label>
+                    <input asp-for="SenderAddress" type="email" placeholder="keymaster@example.com" spellcheck="false" />
+                    <span asp-validation-for="SenderAddress"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="SenderName"></label>
+                    <input asp-for="SenderName" placeholder="KeyMaster" />
+                    <span asp-validation-for="SenderName"></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="stack">
+        <km-card title="Status">
+            <div class="kv">
+                <div><small>SMTP</small><span>@if (Model.IsConfigured) { <km-badge tone="green" icon="check">Sat op</km-badge> } else { <km-badge tone="amber">Ikke sat op</km-badge> }</span></div>
+                <div><small>Adgangskode</small><span>@(Model.HasPassword ? "Gemt i secret store" : "Ingen")</span></div>
+                <div><small>Ændret</small><span><km-time value="@Model.UpdatedAt" format="full" fallback="Aldrig gemt" /></span></div>
+            </div>
+            @if (!Model.IsConfigured)
+            {
+                <p class="muted">Mails venter i mailkøen, indtil SMTP-server og afsender er gemt.</p>
+            }
+        </km-card>
+
+        <km-card title="Sikkerhed og netværk">
+            <ul class="muted small">
+                @foreach (var (name, description) in Model.SecurityHelp)
+                {
+                    <li><strong>@name:</strong> @description</li>
+                }
+                <li>Certifikatet og værtsnavnet kontrolleres altid. Et ugyldigt certifikat giver en permanent fejl.</li>
+                <li>Ligger SMTP-serveren på localhost eller et privat net, kræver den en <a asp-controller="AllowedDestinations" asp-action="Index">tilladt destination</a> med formålet E-mail (SMTP) og porten. Ukrypteret SMTP kræver desuden <strong>Tillad http</strong>.</li>
+                <li>Adgangskoden gemmes krypteret i secret store og vises aldrig igen.</li>
+            </ul>
+        </km-card>
+    </div>
+</div>

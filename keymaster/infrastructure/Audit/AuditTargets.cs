@@ -11,4 +11,7 @@ public static class AuditTargets
     public const string Incident = "Hændelse";
     public const string AlarmRule = "Alarmregel";
     public const string MaintenanceWindow = "Vedligeholdelsesvindue";
+    public const string SmtpConfiguration = "SMTP-konfiguration";
+    public const string EmailTemplate = "E-mailskabelon";
+    public const string Mail = "Mail";
 }

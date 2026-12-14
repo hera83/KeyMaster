@@ -15,5 +15,8 @@ public enum OutboundPurpose
     Monitor,
 
     [Display(Name = "Dokumentation", Description = "Hentning af OpenAPI-dokumenter.")]
-    Docs
+    Docs,
+
+    [Display(Name = "E-mail (SMTP)", Description = "Afsendelse af mails til SMTP-serveren. Tillad http betyder her ukrypteret SMTP.")]
+    Smtp
 }
