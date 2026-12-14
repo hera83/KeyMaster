@@ -80,6 +80,28 @@ public class ServiceRepository(KeyMasterDbContext dbContext, TimeProvider timePr
             .Select(ServiceMapper.ToSummaryExpression)
             .ToListAsync(cancellationToken);
 
+    public async Task<List<ServiceDto>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var distinct = ids.Distinct().ToList();
+        return await dbContext.Services.AsNoTracking()
+            .Where(x => distinct.Contains(x.Id))
+            .OrderBy(x => x.Name).ThenBy(x => x.Environment)
+            .Select(ServiceMapper.ToDtoExpression)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<Guid>> GetVisibleIdsAsync(ServiceAccessDto access, CancellationToken cancellationToken = default) =>
+        Visible(access)
+            .Where(x => x.Status != ServiceStatus.Archived)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<(SaveServiceResult Result, ServiceDto? Service)> CreateAsync(CreateServiceDto dto, CancellationToken cancellationToken = default)
     {
         // Kontrol og indsættelse i én transaktion (BEGIN IMMEDIATE), så to samtidige registreringer ikke giver dubletter.

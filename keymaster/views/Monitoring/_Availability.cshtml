@@ -1,0 +1,10 @@
+@model keymaster.ViewModels.Monitoring.AvailabilityViewModel
+<div class="availability">
+    <div class="timeline" role="img" aria-label="@Model.Label">
+        @foreach (var bar in Model.Bars)
+        {
+            <span class="@bar.CssClass" title="@bar.Title"></span>
+        }
+    </div>
+    <span class="percent" aria-hidden="true">@Model.PercentText</span>
+</div>

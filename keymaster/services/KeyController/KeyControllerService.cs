@@ -100,6 +100,14 @@ public class KeyControllerService(IHttpClientFactory httpClientFactory) : IKeyCo
         {
             response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
         }
+        catch (OutboundRedirectException ex)
+        {
+            // Servicen har modtaget anmodningen og svaret med en omdirigering, som KeyMaster ikke følger.
+            var message = $"{Authority(uri)} svarede med en omdirigering ({ex.StatusCode}), som KeyMaster ikke følger.";
+            return mutation
+                ? Fail<TResponse>(KeyControllerOutcome.UnknownOutcome, UnknownText(operation, message), ex.StatusCode, Elapsed())
+                : Fail<TResponse>(KeyControllerOutcome.UnexpectedStatus, message, ex.StatusCode, Elapsed());
+        }
         catch (OutboundBlockedException ex)
         {
             return Fail<TResponse>(KeyControllerOutcome.Blocked, $"KeyMaster blokerede kaldet: {ex.Reason}", null, Elapsed());

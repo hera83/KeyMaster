@@ -1,0 +1,86 @@
+@model keymaster.ViewModels.Monitoring.SettingsMonitoringViewModel
+@{
+    ViewData["Title"] = $"Kontrolindstillinger – {Model.Header.Name}";
+    var header = Model.Header;
+    var form = Model.Form;
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="Kontrolindstillinger" description="@($"{header.Name} · {header.EnvironmentText}")">
+    <a class="btn" asp-action="Service" asp-route-id="@header.Id"><km-icon name="arrow-left" />Tilbage til Overvågning</a>
+</km-page-header>
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="grid wide">
+    <section class="card">
+        <div class="card-head"><h2>@form.KindText</h2></div>
+        <p class="muted small">@form.KindDescription</p>
+        <form asp-action="Settings" asp-route-id="@header.Id" method="post" class="form-stack" autocomplete="off">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="Form.Kind" />
+
+            <label class="checkline"><input asp-for="Form.Enabled" /> @Html.DisplayNameFor(m => m.Form.Enabled)</label>
+
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="Form.IntervalSeconds"></label>
+                    <input asp-for="Form.IntervalSeconds" type="number" min="30" max="604800" step="1" aria-describedby="interval-help" />
+                    <span asp-validation-for="Form.IntervalSeconds"></span>
+                    <p class="muted small" id="interval-help">Mellem 30 sekunder og 7 døgn. Der lægges op til 10 % tilfældig forskydning på, så kontrollerne ikke kører samtidig.</p>
+                </div>
+                <div class="field">
+                    <label asp-for="Form.TimeoutSeconds"></label>
+                    <input asp-for="Form.TimeoutSeconds" type="number" min="1" max="@form.MaxTimeoutSeconds" step="1" aria-describedby="timeout-help" />
+                    <span asp-validation-for="Form.TimeoutSeconds"></span>
+                    <p class="muted small" id="timeout-help">Højst @form.MaxTimeoutSeconds sekunder. En timeout giver status Offline.</p>
+                </div>
+                @if (form.UsesExpectedStatus)
+                {
+                    <div class="field">
+                        <label asp-for="Form.ExpectedStatus"></label>
+                        <input asp-for="Form.ExpectedStatus" type="number" min="100" max="599" step="1" />
+                        <span asp-validation-for="Form.ExpectedStatus"></span>
+                    </div>
+                }
+                @if (form.UsesThreshold)
+                {
+                    <div class="field">
+                        <label asp-for="Form.DegradedThresholdMs"></label>
+                        <input asp-for="Form.DegradedThresholdMs" type="number" min="100" max="60000" step="1" aria-describedby="threshold-help" />
+                        <span asp-validation-for="Form.DegradedThresholdMs"></span>
+                        <p class="muted small" id="threshold-help">Svar, der tager længere tid, giver status Forringet.</p>
+                    </div>
+                }
+                @if (form.UsesPath)
+                {
+                    <div class="field full">
+                        <label asp-for="Form.Path"></label>
+                        <input asp-for="Form.Path" spellcheck="false" placeholder="/api/Notes/GetAll" aria-describedby="path-help" />
+                        <span asp-validation-for="Form.Path"></span>
+                        <p class="muted small" id="path-help">Kun GET. Stien starter med / og kaldes på REST-adressens server (skema, vært og port). Uden sti er testen ikke konfigureret.@(Model.HasMonitorKey ? "" : " Servicen har ingen overvågningsnøgle endnu.")</p>
+                    </div>
+                }
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem indstillinger</button>
+                <a class="btn" asp-action="Service" asp-route-id="@header.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h2>Servicens kontroller</h2></div>
+        <nav aria-label="Vælg kontrol" class="check-list">
+            @foreach (var check in Model.Checks)
+            {
+                var active = check.Kind == form.Kind;
+                <div class="row spread">
+                    <a asp-action="Settings" asp-route-id="@header.Id" asp-route-kind="@check.Kind" class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@check.KindText</a>
+                    <partial name="_Status" model="check.Status" />
+                </div>
+                <p class="muted small">@check.IntervalText · timeout @check.TimeoutText@(check.Enabled ? "" : " · slået fra")</p>
+            }
+        </nav>
+    </section>
+</div>

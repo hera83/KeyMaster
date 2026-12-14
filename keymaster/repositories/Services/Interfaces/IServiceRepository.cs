@@ -14,6 +14,12 @@ public interface IServiceRepository
     /// <summary>Alle services (også arkiverede), sorteret efter miljø og navn.</summary>
     Task<List<ServiceSummaryDto>> GetSummariesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Flere services med endpoints og nøgle-id'er (fx overvågningens oversigt). Ukendte id'er springes over.</summary>
+    Task<List<ServiceDto>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>Id'erne på alle services, brugeren har adgang til, undtagen arkiverede.</summary>
+    Task<List<Guid>> GetVisibleIdsAsync(ServiceAccessDto access, CancellationToken cancellationToken = default);
+
     /// <summary>Opretter servicen som Kladde med grænseflader og nøgler. Dubletter af navn eller KeyController-URL afvises.</summary>
     Task<(SaveServiceResult Result, ServiceDto? Service)> CreateAsync(CreateServiceDto dto, CancellationToken cancellationToken = default);
 

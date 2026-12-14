@@ -13,8 +13,12 @@ using keymaster.Infrastructure.Time;
 using keymaster.Infrastructure.Workers;
 using keymaster.Managers.Keys;
 using keymaster.Managers.Keys.Interfaces;
+using keymaster.Managers.Health;
+using keymaster.Managers.Health.Interfaces;
 using keymaster.Managers.KeySync;
 using keymaster.Managers.KeySync.Interfaces;
+using keymaster.Managers.Monitoring;
+using keymaster.Managers.Monitoring.Interfaces;
 using keymaster.Managers.Services;
 using keymaster.Managers.Services.Interfaces;
 using keymaster.Managers.TwoFactor;
@@ -33,6 +37,8 @@ using keymaster.Repositories.Leases;
 using keymaster.Repositories.Leases.Interfaces;
 using keymaster.Repositories.Logs;
 using keymaster.Repositories.Logs.Interfaces;
+using keymaster.Repositories.MonitorChecks;
+using keymaster.Repositories.MonitorChecks.Interfaces;
 using keymaster.Repositories.RemoteKeys;
 using keymaster.Repositories.RemoteKeys.Interfaces;
 using keymaster.Repositories.Secrets;
@@ -46,6 +52,10 @@ using keymaster.Repositories.UserServiceScopes.Interfaces;
 using keymaster.Repositories.Users;
 using keymaster.Repositories.Users.Dtos;
 using keymaster.Repositories.Users.Interfaces;
+using keymaster.Repositories.WorkerHeartbeats;
+using keymaster.Repositories.WorkerHeartbeats.Interfaces;
+using keymaster.Services.HttpMonitor;
+using keymaster.Services.HttpMonitor.Interfaces;
 using keymaster.Services.KeyController;
 using keymaster.Services.KeyController.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -123,6 +133,7 @@ builder.Services.AddSingleton(OutboundPolicySettings.From(builder.Configuration)
 builder.Services.AddSingleton<IHostResolver, DnsHostResolver>();
 builder.Services.AddSingleton<OutboundPolicy>();
 builder.Services.AddSingleton<OutboundProbe>();
+builder.Services.AddSingleton<OutboundTlsInspector>();
 foreach (var outbound in OutboundClients.All)
 {
     builder.Services.AddHttpClient(outbound.Name, client =>
@@ -248,6 +259,8 @@ builder.Services.AddScoped<ISyncRunRepository, SyncRunRepository>();
 builder.Services.AddScoped<ILeaseRepository, LeaseRepository>();
 builder.Services.AddScoped<IConsumerRepository, ConsumerRepository>();
 builder.Services.AddScoped<IKeyMetadataEntryRepository, KeyMetadataEntryRepository>();
+builder.Services.AddScoped<IMonitorCheckRepository, MonitorCheckRepository>();
+builder.Services.AddScoped<IWorkerHeartbeatRepository, WorkerHeartbeatRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -257,21 +270,28 @@ builder.Services.AddScoped<ITwoFactorManager, TwoFactorManager>();
 builder.Services.AddScoped<IServiceManager, ServiceManager>();
 builder.Services.AddScoped<IKeySyncManager, KeySyncManager>();
 builder.Services.AddScoped<IKeyManager, KeyManager>();
+builder.Services.AddScoped<IMonitoringManager, MonitoringManager>();
+builder.Services.AddScoped<IHealthManager, HealthManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
 // forbindelsen pr. kald fra KeySyncManager og KeyManager, så den har ingen egen konfiguration.
 builder.Services.AddScoped<IKeyControllerService, KeyControllerService>();
+// HttpMonitor (REST og TLS) bruger klienten OutboundClients.Monitor og OutboundTlsInspector og får adresse og nøgle pr. kald.
+builder.Services.AddScoped<IHttpMonitorService, HttpMonitorService>();
 
 // Workers
 // LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra
 // (testene og en ren web-instans, når en anden instans kører baggrundsjobbene).
 var workerSettings = WorkerSettings.From(builder.Configuration);
 builder.Services.AddSingleton(workerSettings);
+builder.Services.AddSingleton(MonitoringSettings.From(builder.Configuration));
 builder.Services.AddHostedService<LogCleanupWorker>();
 if (workerSettings.Enabled)
 {
     builder.Services.AddHostedService<KeySyncWorker>();
+    builder.Services.AddHostedService<MonitorSchedulerWorker>();
+    builder.Services.AddHostedService<MonitorRetentionWorker>();
 }
 
 var app = builder.Build();

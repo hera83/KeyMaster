@@ -2,9 +2,11 @@ using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Managers.KeySync.Dtos;
+using keymaster.Managers.Monitoring.Dtos;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.Repositories.SyncRuns.Dtos;
 using keymaster.Services.KeyController;
+using keymaster.ViewModels.Monitoring;
 
 namespace keymaster.ViewModels.Services;
 
@@ -25,7 +27,8 @@ public static class ServicesViewModelMapper
     };
 
     public static IndexServicesViewModel ToIndexServicesViewModel(
-        this ServiceSearchResultDto result, SearchServicesDto search, ServiceFilterOptionsDto options, bool canManage) => new()
+        this ServiceSearchResultDto result, SearchServicesDto search, ServiceFilterOptionsDto options, bool canManage,
+        IReadOnlyDictionary<Guid, InterfaceStatusDto> statuses) => new()
     {
         Q = search.Text,
         Environment = search.Environment,
@@ -49,7 +52,10 @@ public static class ServicesViewModelMapper
             StatusTone = StatusTone(x.Status),
             KeyControllerUrl = x.KeyControllerUrl,
             HasRest = x.HasRest,
-            HasMcp = x.HasMcp
+            HasMcp = x.HasMcp,
+            KeyControllerStatus = Monitored(statuses, x.Id, s => s.KeyController),
+            RestStatus = Monitored(statuses, x.Id, s => s.Rest),
+            McpStatus = Monitored(statuses, x.Id, s => s.Mcp)
         })],
         Page = result.Page,
         PageSize = result.PageSize,
@@ -70,7 +76,7 @@ public static class ServicesViewModelMapper
         StatusDescription = dto.Status.GetDisplayDescription()
     };
 
-    public static DetailsServicesViewModel ToDetailsServicesViewModel(this ServiceDto dto, bool canManage) => new()
+    public static DetailsServicesViewModel ToDetailsServicesViewModel(this ServiceDto dto, bool canManage, InterfaceStatusDto? statuses) => new()
     {
         Header = dto.ToServiceHeaderViewModel(),
         Group = dto.Group,
@@ -87,9 +93,9 @@ public static class ServicesViewModelMapper
         ArchivedReason = dto.ArchivedReason,
         Interfaces =
         [
-            Interface(dto, ServiceEndpointKind.KeyController, "key", "Nøgleadministration med Master Key. Test og synkronisering står på fanen KeyController."),
-            Interface(dto, ServiceEndpointKind.Rest, "server", "Health-endpointet, som overvågningen kalder."),
-            Interface(dto, ServiceEndpointKind.Mcp, "code", "MCP-serveren. Valgfri og deler nøgleadministrationen med REST.")
+            WithSync(Interface(dto, ServiceEndpointKind.KeyController, "key", "Nøgleadministration med Master Key. Test og synkronisering står på fanen KeyController.", statuses?.KeyController), dto),
+            Interface(dto, ServiceEndpointKind.Rest, "server", "Health-endpointet, som overvågningen kalder. Detaljer på fanen REST API.", statuses?.Rest),
+            Interface(dto, ServiceEndpointKind.Mcp, "code", "MCP-serveren. Valgfri og deler nøgleadministrationen med REST.", statuses?.Mcp)
         ],
         Keys = dto.ToServiceKeyViewModels(),
         CanManage = canManage,
@@ -250,22 +256,43 @@ public static class ServicesViewModelMapper
         _ => "gray"
     };
 
-    private static ServiceInterfaceViewModel Interface(ServiceDto dto, ServiceEndpointKind kind, string icon, string help)
+    private static ServiceInterfaceViewModel Interface(
+        ServiceDto dto, ServiceEndpointKind kind, string icon, string help, MonitorEvaluation? monitored)
     {
         var url = dto.UrlFor(kind);
-        var (statusText, statusTone, _) = url is null
-            ? ("Ikke konfigureret", "gray", string.Empty)
-            : kind == ServiceEndpointKind.KeyController ? KeyControllerStatus(dto) : ("Ukendt", "gray", string.Empty);
+        var status = (monitored ?? new MonitorEvaluation(
+            url is null ? MonitorStatus.NotConfigured : MonitorStatus.Unknown, MonitorReason.None, string.Empty)).ToStatusViewModel();
         return new ServiceInterfaceViewModel
         {
             Name = kind.GetDisplayName(),
             Icon = icon,
             Url = url,
-            StatusText = statusText,
-            StatusTone = statusTone,
+            StatusText = status.Text,
+            StatusTone = status.Tone,
+            StatusIcon = status.Icon,
+            StatusDescription = status.Description,
+            StatusMessage = string.IsNullOrWhiteSpace(status.Message) ? null : status.Message,
             Help = url is null ? "Grænsefladen er ikke sat op for servicen." : help
         };
     }
+
+    /// <summary>KeyController-kortet viser også synkroniseringen, fordi overvågningen kun siger, om KeyController svarer.</summary>
+    private static ServiceInterfaceViewModel WithSync(ServiceInterfaceViewModel item, ServiceDto dto)
+    {
+        if (item.Url is not null)
+        {
+            (item.SyncText, item.SyncTone, item.SyncDescription) = KeyControllerStatus(dto);
+        }
+
+        return item;
+    }
+
+    /// <summary>Overvågningens status for én grænseflade på servicelisten. Uden status (fx en ny service) vises Ukendt.</summary>
+    private static MonitorStatusViewModel Monitored(
+        IReadOnlyDictionary<Guid, InterfaceStatusDto> statuses, Guid serviceId, Func<InterfaceStatusDto, MonitorEvaluation> select) =>
+        (statuses.TryGetValue(serviceId, out var status)
+            ? select(status)
+            : new MonitorEvaluation(MonitorStatus.Unknown, MonitorReason.None, string.Empty)).ToStatusViewModel();
 
     /// <summary>KeyControllerens status ud fra seneste test og synkronisering.</summary>
     public static (string Text, string Tone, string Description) KeyControllerStatus(ServiceDto dto)

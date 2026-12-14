@@ -1,0 +1,15 @@
+@model keymaster.ViewModels.Monitoring.WorkerBannerViewModel
+@if (!Model.IsAlive)
+{
+    <km-alert tone="danger" title="Overvågningen kører ikke">
+        Baggrundsjobbet har ikke meldt sig siden <km-time value="@Model.LastBeatAt" fallback="opstarten" />, så ingen kontroller kører, og statusserne bliver til Ukendt.
+        @if (Model.RunsHere)
+        {
+            <span>Se loggen for fejl, og genstart KeyMaster, hvis det ikke retter sig selv.</span>
+        }
+        else
+        {
+            <span>Denne instans kører ikke baggrundsjob. Start den instans, der kører dem (Workers:Enabled).</span>
+        }
+    </km-alert>
+}

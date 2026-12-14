@@ -34,14 +34,19 @@ public static class OutboundHttpHandlerFactory
     {
         var scheme = context.InitialRequestMessage.RequestUri?.Scheme ?? Uri.UriSchemeHttps;
         var addresses = await policy.AuthorizeConnectionAsync(context.DnsEndPoint.Host, context.DnsEndPoint.Port, scheme, purpose, cancellationToken);
+        return await ConnectToAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
+    }
 
+    /// <summary>Forbinder til den første af de kontrollerede adresser, der svarer. Bruges også af OutboundTlsInspector.</summary>
+    internal static async Task<NetworkStream> ConnectToAsync(IReadOnlyList<IPAddress> addresses, int port, CancellationToken cancellationToken)
+    {
         SocketException? lastError = null;
         foreach (var address in addresses)
         {
             var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             try
             {
-                await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken);
+                await socket.ConnectAsync(new IPEndPoint(address, port), cancellationToken);
                 return new NetworkStream(socket, ownsSocket: true);
             }
             catch (SocketException ex)

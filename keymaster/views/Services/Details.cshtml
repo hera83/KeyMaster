@@ -64,7 +64,15 @@
                     <span class="symbol"><km-icon name="@item.Icon" /></span>
                     <h2 id="iface-@item.Icon">@item.Name</h2>
                 </div>
-                <div><km-badge tone="@item.StatusTone">@item.StatusText</km-badge></div>
+                <div><km-badge tone="@item.StatusTone" icon="@item.StatusIcon" title="@item.StatusDescription">@item.StatusText</km-badge></div>
+                @if (item.StatusMessage is not null)
+                {
+                    <p class="small">@item.StatusMessage</p>
+                }
+                @if (item.SyncText is not null)
+                {
+                    <p class="small">Nøgler: <km-badge tone="@item.SyncTone" title="@item.SyncDescription">@item.SyncText</km-badge></p>
+                }
                 @if (item.Url is not null)
                 {
                     <p class="mono small url">@item.Url</p>

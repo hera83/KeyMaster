@@ -36,12 +36,12 @@ Metoderne kaster ikke ved fejl fra servicen. De returnerer `KeyControllerResult`
 | `Success` | 2xx og et svar, der kan læses |
 | `BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `TooManyRequests` | 400, 401, 403, 404, 409 og 429 (429 nævner `Retry-After`) |
 | `ServerError` | 5xx |
-| `UnexpectedStatus` | Andre statuskoder |
+| `UnexpectedStatus` | Andre statuskoder og omdirigeringer (3xx), som KeyMaster ikke følger (`StatusCode` er sat) |
 | `Timeout` | Ingen headers eller body inden for timeout |
 | `TransportError` | Forbindelsen kunne ikke åbnes eller blev afbrudt |
-| `Blocked` | KeyMasters SSRF-regler stoppede kaldet (også omdirigeringer) |
+| `Blocked` | KeyMasters SSRF-regler stoppede kaldet, før det blev sendt |
 | `InvalidResponse` | Svaret kunne ikke læses, var for stort, eller nøglelisten havde tomme, manglende eller dublerede id'er |
-| `UnknownOutcome` | Kun `Create` og `Rollover`: timeout, afbrudt forbindelse efter afsendelse, et svar, der ikke kunne læses efter 2xx, og 500, 502 og 504. Handlingen kan være udført, så kaldet gentages aldrig automatisk. |
+| `UnknownOutcome` | Kun `Create` og `Rollover`: timeout, afbrudt forbindelse efter afsendelse, en omdirigering, et svar, der ikke kunne læses efter 2xx, og 500, 502 og 504. Handlingen kan være udført, så kaldet gentages aldrig automatisk. |
 
 ## Faldgruber
 - Master Key står kun i `KeyControllerConnection.MasterKey` (internal) og sendes kun i `x-api-key`. `ToString()` viser kun adressen.

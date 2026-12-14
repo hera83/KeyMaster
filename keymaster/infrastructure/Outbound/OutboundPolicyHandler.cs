@@ -31,9 +31,9 @@ public class OutboundPolicyHandler(OutboundPolicy policy, OutboundPurpose purpos
             var statusCode = (int)response.StatusCode;
             response.Dispose();
             var target = location is null ? "en ukendt adresse" : OutboundUrl.Describe(location.IsAbsoluteUri ? location : new Uri(uri, location));
-            throw new OutboundBlockedException(OutboundUrl.Origin(uri),
+            throw new OutboundRedirectException(OutboundUrl.Origin(uri),
                 $"Svaret er en omdirigering ({statusCode}) til {target}. KeyMaster følger ikke omdirigeringer, " +
-                "så nøgler aldrig sendes videre til en anden adresse. Ret adressen i KeyMaster til den endelige adresse.");
+                "så nøgler aldrig sendes videre til en anden adresse. Ret adressen i KeyMaster til den endelige adresse.", statusCode);
         }
 
         return response;

@@ -1,0 +1,100 @@
+@model keymaster.ViewModels.Monitoring.RestMonitoringViewModel
+@using keymaster.Data.Models
+@{
+    ViewData["Title"] = $"REST API – {Model.Header.Name}";
+    var header = Model.Header;
+    var returnUrl = Url.Action("Rest", new { id = header.Id });
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")" />
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    <partial name="_WorkerBanner" model="Model.Worker" />
+
+    @if (Model.RestUrl is null)
+    {
+        <section class="card">
+            <km-state kind="not-configured" title="REST API er ikke sat op" icon="server">
+                Servicen har ingen REST-adresse, så der er intet at overvåge her.
+                @if (Model.IsAdministrator)
+                {
+                    <a asp-controller="Services" asp-action="Edit" asp-route-id="@header.Id">Tilføj REST-adressen under Redigér</a>
+                }
+            </km-state>
+        </section>
+    }
+    else
+    {
+        <div class="grid g2">
+            <km-card title="REST API">
+                <div class="kv">
+                    <div><small>Status</small><span><partial name="_Status" model="Model.Rest" /></span></div>
+                    <div><small>Adresse (health)</small><span class="mono url">@Model.RestUrl</span></div>
+                    <div><small>OpenAPI-dokument</small><span class="mono url">@(Model.OpenApiUrl ?? "–")</span></div>
+                    <div><small>Forventet HTTP-status</small><span>@Model.Health.ExpectedStatusText</span></div>
+                    <div><small>Interval</small><span>@Model.Health.IntervalText</span></div>
+                    <div><small>Grænse for langsomt svar</small><span>@Model.Health.ThresholdText</span></div>
+                    <div><small>Seneste måling</small><span><km-time value="@Model.Health.LastRunAt" fallback="aldrig" /></span></div>
+                    <div><small>Seneste svartid</small><span>@Model.Health.LastDurationText</span></div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Rest.Message))
+                {
+                    <p class="small">@Model.Rest.Message</p>
+                }
+                @if (Model.CanOperate)
+                {
+                    <div class="actions-row">
+                        @if (Model.IsActive)
+                        {
+                            <form asp-action="Run" asp-route-id="@header.Id" method="post">
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="btn primary"><km-icon name="refresh" />Kør test nu</button>
+                            </form>
+                        }
+                        <a class="btn" asp-action="Settings" asp-route-id="@header.Id" asp-route-kind="@MonitorCheckKind.RestHealth"><km-icon name="settings" />Konfigurér test</a>
+                    </div>
+                }
+            </km-card>
+
+            <km-card title="REST-test med overvågningsnøglen">
+                <p class="muted small">En GET på en sti, du vælger, med overvågningsnøglen i headeren x-api-key. Testen ændrer aldrig noget på servicen.</p>
+                <div class="kv">
+                    <div><small>Status</small><span><partial name="_Status" model="Model.Synthetic.Status" /></span></div>
+                    <div><small>Sti</small><span class="mono">@(Model.Synthetic.Path ?? "Ikke valgt")</span></div>
+                    <div><small>Overvågningsnøgle</small><span>@(Model.HasMonitorKey ? "Gemt krypteret" : "Ikke sat")</span></div>
+                    <div><small>Seneste måling</small><span><km-time value="@Model.Synthetic.LastRunAt" fallback="aldrig" /></span></div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Synthetic.Status.Message))
+                {
+                    <p class="small">@Model.Synthetic.Status.Message</p>
+                }
+                @if (!Model.HasMonitorKey)
+                {
+                    <km-alert tone="info">
+                        Testen kræver en overvågningsnøgle.
+                        @if (Model.IsAdministrator)
+                        {
+                            <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@header.Id">Opret den på fanen API-nøgler</a>
+                        }
+                        else
+                        {
+                            <span>En administrator opretter den på fanen API-nøgler.</span>
+                        }
+                    </km-alert>
+                }
+                @if (Model.CanOperate)
+                {
+                    <div class="actions-row">
+                        <a class="btn" asp-action="Settings" asp-route-id="@header.Id" asp-route-kind="@MonitorCheckKind.RestSynthetic"><km-icon name="settings" />Konfigurér REST-test</a>
+                    </div>
+                }
+            </km-card>
+        </div>
+
+        <km-card title="Seneste målinger af REST API">
+            <partial name="_Results" model="Model.Results" />
+        </km-card>
+    }
+</div>

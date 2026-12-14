@@ -119,9 +119,9 @@
                                 </td>
                                 <td><span class="tag">@service.EnvironmentText</span></td>
                                 <td><km-badge tone="@service.StatusTone">@service.StatusText</km-badge></td>
-                                <td><km-badge tone="gray">Ukendt</km-badge></td>
-                                <td><km-badge tone="gray">@(service.HasRest ? "Ukendt" : "Ikke konfigureret")</km-badge></td>
-                                <td><km-badge tone="gray">@(service.HasMcp ? "Ukendt" : "Ikke konfigureret")</km-badge></td>
+                                <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.KeyControllerStatus" /></td>
+                                <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.RestStatus" /></td>
+                                <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.McpStatus" /></td>
                                 <td>@(service.OwnerName ?? "–")</td>
                                 <td class="actions">
                                     <a class="btn small" asp-action="Details" asp-route-id="@service.Id">Åbn<span class="visually-hidden"> @service.Name</span></a>
@@ -135,4 +135,4 @@
         }
     }
 </section>
-<p class="footnote">Status for KeyController, REST og MCP vises som Ukendt, indtil overvågningen er sat op.</p>
+<p class="footnote">Status for KeyController, REST og MCP kommer fra overvågningen. Detaljer og historik står under <a asp-controller="Monitoring" asp-action="Index">Overvågning</a>.</p>

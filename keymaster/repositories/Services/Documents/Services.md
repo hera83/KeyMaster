@@ -12,6 +12,8 @@
 | `GetFilterOptionsAsync(ServiceAccessDto access)` | Grupper og ansvarlige til filtrene, kun fra de services, adgangen dækker. |
 | `GetByIdAsync(Guid id)` | Én service med grænseflader og nøglemetadata, eller `null`. Tjekker ikke adgang: det gør `ServiceAccessHandler`. |
 | `GetSummariesAsync()` | Alle services (også arkiverede) med id, navn, miljø og status, sorteret efter miljø og navn. |
+| `GetManyAsync(IReadOnlyCollection<Guid> ids)` | Flere services med endpoints og nøgle-id'er, sorteret efter navn (overvågningens oversigt). |
+| `GetVisibleIdsAsync(ServiceAccessDto access)` | Id'erne på de services, brugeren har adgang til, undtagen arkiverede. |
 | `CreateAsync(CreateServiceDto dto)` | Opretter som Kladde med grænseflader og nøglerækker i én transaktion. `DuplicateName` eller `DuplicateKeyController`, hvis en ikke-arkiveret service i samme miljø har samme navn eller samme KeyController-URL. |
 | `UpdateAsync(Guid id, SaveServiceDto dto, Guid expectedStamp)` | Retter felter og grænseflader, hvis `ConcurrencyStamp` stadig er `expectedStamp`, ellers `ConcurrencyConflict`. `InvalidStatus` for en arkiveret service. Samme dublet-kontrol som oprettelsen. |
 | `ArchiveAsync(Guid id, string reason)` | Status Arkiveret med tidspunkt og begrundelse. Nøgler og historik bevares. `InvalidStatus`, hvis den allerede er arkiveret. |

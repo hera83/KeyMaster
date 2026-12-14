@@ -1,0 +1,48 @@
+@model List<keymaster.ViewModels.Monitoring.ResultRowViewModel>
+@if (Model.Count == 0)
+{
+    <km-state kind="empty" title="Ingen målinger endnu" icon="activity">
+        Kontrollerne kører inden for et par minutter, når servicen er aktiv. Administrator og Drift kan også måle med det samme.
+    </km-state>
+}
+else
+{
+    <div class="table-wrap">
+        <table>
+            <caption class="visually-hidden">Seneste målinger</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Tid</th>
+                    <th scope="col">Kontrol</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">HTTP</th>
+                    <th scope="col">Svartid</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var result in Model)
+                {
+                    <tr>
+                        <td>
+                            <km-time value="@result.StartedAt" />
+                            @if (result.Manual)
+                            {
+                                <small class="muted">Kør test nu</small>
+                            }
+                        </td>
+                        <td>@result.KindText</td>
+                        <td>
+                            <partial name="~/views/Monitoring/_Status.cshtml" model="result.Status" />
+                            @if (!string.IsNullOrWhiteSpace(result.Status.Message))
+                            {
+                                <small class="muted">@result.Status.Message</small>
+                            }
+                        </td>
+                        <td>@result.HttpStatusText</td>
+                        <td>@result.DurationText</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

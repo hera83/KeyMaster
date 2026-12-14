@@ -551,6 +551,10 @@ main:focus {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.g5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .wide {
     grid-template-columns: 1.6fr 1fr;
 }
@@ -1537,6 +1541,10 @@ dialog.dialog::backdrop {
         grid-template-columns: 1fr 1fr;
     }
 
+    .g5 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .g3,
     .wide {
         grid-template-columns: 1fr 1fr;
@@ -1563,6 +1571,7 @@ dialog.dialog::backdrop {
     .g2,
     .g3,
     .g4,
+    .g5,
     .wide,
     .form-grid,
     .kv {
@@ -1699,4 +1708,65 @@ fieldset.form-stack > legend {
 .prewrap {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------------
+   Overvågning: tidslinjer med tilgængelighed pr. time og statusrækker
+   --------------------------------------------------------------------- */
+.monitor-service {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.monitor-service:last-child {
+    border-bottom: 0;
+}
+
+.monitor-service .row {
+    flex-wrap: wrap;
+}
+
+.monitor-service .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.monitor-service .chips .label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 2px;
+}
+
+.availability {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.availability .timeline {
+    min-width: 0;
+}
+
+.availability .tick {
+    min-width: 3px;
+}
+
+.availability .percent {
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    min-width: 4.5rem;
+    text-align: right;
+}
+
+.check-list {
+    display: grid;
+    gap: 6px;
+}
+
+.check-list a.active {
+    font-weight: 700;
 }

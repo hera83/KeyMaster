@@ -6,6 +6,7 @@ using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Workers;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.KeySync.Interfaces;
+using keymaster.Managers.Monitoring.Interfaces;
 using keymaster.Managers.Services.Dtos;
 using keymaster.Managers.Services.Interfaces;
 using keymaster.Repositories.Services.Dtos;
@@ -24,6 +25,7 @@ namespace keymaster.Controllers;
 public class ServicesController(
     IServiceManager serviceManager,
     IKeySyncManager keySyncManager,
+    IMonitoringManager monitoringManager,
     WorkerSettings workerSettings,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
@@ -41,14 +43,21 @@ public class ServicesController(
         var search = ServicesViewModelMapper.ToSearchServicesDto(q, environment, group, status, owner, page, PageSize, access);
         var result = await serviceManager.SearchAsync(search, cancellationToken);
         var options = await serviceManager.GetFilterOptionsAsync(access, cancellationToken);
-        return View(result.ToIndexServicesViewModel(search, options, await CanManageAsync()));
+        var statuses = await monitoringManager.GetInterfaceStatusesAsync([.. result.Items.Select(x => x.Id)], cancellationToken);
+        return View(result.ToIndexServicesViewModel(search, options, await CanManageAsync(), statuses));
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
         var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
-        return denied ?? View(service!.ToDetailsServicesViewModel(await CanManageAsync()));
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var statuses = await monitoringManager.GetInterfaceStatusesAsync([id], cancellationToken);
+        return View(service!.ToDetailsServicesViewModel(await CanManageAsync(), statuses.GetValueOrDefault(id)));
     }
 
     /// <summary>Fanen KeyController: forbindelse, Master Key, seneste test og synkronisering.</summary>

@@ -1,0 +1,53 @@
+@model List<keymaster.ViewModels.Monitoring.CheckRowViewModel>
+<div class="table-wrap">
+    <table>
+        <caption class="visually-hidden">Kontroller</caption>
+        <thead>
+            <tr>
+                <th scope="col">Kontrol</th>
+                <th scope="col">Status</th>
+                <th scope="col">Adresse</th>
+                <th scope="col">Interval</th>
+                <th scope="col">Seneste måling</th>
+                <th scope="col">Svartid</th>
+                <th scope="col">Næste måling</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var check in Model)
+            {
+                <tr>
+                    <td>
+                        <span class="strong">@check.KindText</span>
+                        <small class="muted">@check.KindDescription</small>
+                    </td>
+                    <td>
+                        <partial name="~/views/Monitoring/_Status.cshtml" model="check.Status" />
+                        @if (!string.IsNullOrWhiteSpace(check.Status.Message))
+                        {
+                            <small class="muted">@check.Status.Message</small>
+                        }
+                        @if (check.ConsecutiveFailures > 1)
+                        {
+                            <small class="muted">@check.ConsecutiveFailures fejl i træk</small>
+                        }
+                    </td>
+                    <td class="mono small url">@(check.TargetUrl ?? "–")</td>
+                    <td>@check.IntervalText</td>
+                    <td><km-time value="@check.LastRunAt" fallback="aldrig" /></td>
+                    <td>@check.LastDurationText</td>
+                    <td>
+                        @if (check.Enabled)
+                        {
+                            <km-time value="@check.NextRunAt" fallback="–" />
+                        }
+                        else
+                        {
+                            <span class="muted">Slået fra</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

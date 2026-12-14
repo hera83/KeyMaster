@@ -1,3 +1,4 @@
+using keymaster.ViewModels.Monitoring;
 using keymaster.Data.Models;
 
 namespace keymaster.ViewModels.Services;
@@ -16,4 +17,9 @@ public class ServiceListItemViewModel
     public string? KeyControllerUrl { get; set; }
     public bool HasRest { get; set; }
     public bool HasMcp { get; set; }
+
+    /// <summary>Overvågningens status for grænsefladerne (Ikke konfigureret, når adressen mangler).</summary>
+    public MonitorStatusViewModel KeyControllerStatus { get; set; } = new();
+    public MonitorStatusViewModel RestStatus { get; set; } = new();
+    public MonitorStatusViewModel McpStatus { get; set; } = new();
 }

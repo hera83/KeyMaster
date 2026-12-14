@@ -53,6 +53,9 @@ public static class AuditActions
     public const string ConsumerUpdated = "consumer.updated";
     public const string ConsumerDeleted = "consumer.deleted";
 
+    public const string MonitorChecksRun = "monitor.checks_run";
+    public const string MonitorSettingsChanged = "monitor.settings_changed";
+
     private static readonly Dictionary<string, string> Names = new()
     {
         [Login] = "Login",
@@ -95,7 +98,9 @@ public static class AuditActions
         [KeyReconciled] = "Ukendt udfald afstemt",
         [ConsumerCreated] = "Forbruger oprettet",
         [ConsumerUpdated] = "Forbruger rettet",
-        [ConsumerDeleted] = "Forbruger slettet"
+        [ConsumerDeleted] = "Forbruger slettet",
+        [MonitorChecksRun] = "Kontroller kørt manuelt",
+        [MonitorSettingsChanged] = "Kontrolindstillinger ændret"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

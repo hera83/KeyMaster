@@ -1,0 +1,5 @@
+@model keymaster.ViewModels.Monitoring.MonitorStatusViewModel
+@{
+    var title = string.IsNullOrWhiteSpace(Model.Message) ? Model.Description : $"{Model.Description} {Model.Message}";
+}
+<km-badge tone="@Model.Tone" icon="@Model.Icon" title="@title">@Model.Text</km-badge>

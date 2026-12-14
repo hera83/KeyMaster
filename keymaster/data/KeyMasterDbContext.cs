@@ -19,6 +19,10 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<Lease> Leases => Set<Lease>();
     public DbSet<Consumer> Consumers => Set<Consumer>();
     public DbSet<KeyMetadataEntry> KeyMetadataEntries => Set<KeyMetadataEntry>();
+    public DbSet<MonitorCheck> MonitorChecks => Set<MonitorCheck>();
+    public DbSet<MonitorResult> MonitorResults => Set<MonitorResult>();
+    public DbSet<MonitorAggregate> MonitorAggregates => Set<MonitorAggregate>();
+    public DbSet<WorkerHeartbeat> WorkerHeartbeats => Set<WorkerHeartbeat>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

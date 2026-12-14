@@ -1,0 +1,111 @@
+@model keymaster.ViewModels.Monitoring.IndexMonitoringViewModel
+@{
+    ViewData["Title"] = "Overvågning";
+}
+<km-page-header title="Overvågning" description="Særskilt status for KeyController, REST API, MCP og TLS-certifikat." />
+
+<div class="stack">
+    <partial name="_WorkerBanner" model="Model.Worker" />
+
+    @if (!Model.HasAnyAccess)
+    {
+        <section class="card">
+            <km-state kind="denied" title="Du har ikke adgang til nogen services endnu" icon="lock">
+                En administrator giver adgang til miljøer eller enkelte services på siden Brugere.
+            </km-state>
+        </section>
+    }
+    else
+    {
+        <div class="grid g5">
+            @foreach (var kpi in Model.Kpis)
+            {
+                <km-kpi label="@kpi.Label" value="@kpi.Value" detail="@kpi.Detail" icon="@kpi.Icon" tone="@kpi.Tone" href="@kpi.Href" />
+            }
+        </div>
+
+        <section class="card">
+            <div class="card-head"><h2>Tilgængelighed · seneste 24 timer</h2></div>
+            <km-filter-bar label="Filtrér services" class="labeled">
+                <div class="toolbar-field">
+                    <label for="monitoring-q">Søg</label>
+                    <input type="search" id="monitoring-q" name="q" value="@Model.Q" placeholder="Søg service eller gruppe…" />
+                </div>
+                <div class="toolbar-field">
+                    <label for="monitoring-environment">Miljø</label>
+                    <select id="monitoring-environment" name="environment">
+                        <option value="">Alle miljøer</option>
+                        @foreach (var option in Model.EnvironmentOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="toolbar-field">
+                    <label for="monitoring-status">Samlet status</label>
+                    <select id="monitoring-status" name="status">
+                        <option value="">Alle statusser</option>
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="toolbar-actions">
+                    <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+                    @if (Model.HasFilter)
+                    {
+                        <a class="btn" asp-action="Index">Nulstil</a>
+                    }
+                </div>
+            </km-filter-bar>
+
+            @if (Model.Items.Count == 0)
+            {
+                @if (Model.HasFilter)
+                {
+                    <km-state kind="empty" title="Ingen services passer til filteret" icon="search" />
+                }
+                else
+                {
+                    <km-state kind="empty" title="Ingen services at overvåge" icon="server">
+                        Registrér en service under Services. Den overvåges, når Master Key er testet, og servicen er aktiv.
+                    </km-state>
+                }
+            }
+            else
+            {
+                <div>
+                    @foreach (var item in Model.Items)
+                    {
+                        <div class="monitor-service">
+                            <div class="row spread">
+                                <div class="row">
+                                    <a class="strong" asp-action="Service" asp-route-id="@item.ServiceId">@item.Name</a>
+                                    <span class="tag">@item.EnvironmentText</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.Group))
+                                    {
+                                        <span class="muted small">Gruppe: @item.Group</span>
+                                    }
+                                </div>
+                                <div class="row">
+                                    <span class="muted small">Samlet</span>
+                                    <partial name="_Status" model="item.Overall" />
+                                </div>
+                            </div>
+                            <div class="chips">
+                                <span><span class="label">KeyController</span> <partial name="_Status" model="item.KeyController" /></span>
+                                <span><span class="label">REST API</span> <partial name="_Status" model="item.Rest" /></span>
+                                <span><span class="label">MCP</span> <partial name="_Status" model="item.Mcp" /></span>
+                                <span><span class="label">TLS</span> <partial name="_Status" model="item.Tls" /></span>
+                            </div>
+                            <partial name="_Availability" model="item.Availability" />
+                        </div>
+                    }
+                </div>
+                <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+            }
+        </section>
+    }
+</div>
+<p class="footnote">Tilgængeligheden er andelen af målinger af KeyController og REST API, der var oppe. Hver søjle er én time. Ukendt betyder, at der ikke er en frisk måling.</p>

@@ -1,0 +1,97 @@
+@model keymaster.ViewModels.Monitoring.ServiceMonitoringViewModel
+@{
+    ViewData["Title"] = $"Overvågning – {Model.Header.Name}";
+    var header = Model.Header;
+    var returnUrl = Url.Action("Service", new { id = header.Id });
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")">
+    @if (Model.CanOperate)
+    {
+        @if (Model.IsActive)
+        {
+            <form asp-action="Run" asp-route-id="@header.Id" method="post">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn primary"><km-icon name="refresh" />Kør test nu</button>
+            </form>
+        }
+        <a class="btn" asp-action="Settings" asp-route-id="@header.Id"><km-icon name="settings" />Kontrolindstillinger</a>
+    }
+</km-page-header>
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    <partial name="_WorkerBanner" model="Model.Worker" />
+
+    @if (!Model.IsActive)
+    {
+        <km-alert tone="info" title="Servicen overvåges ikke">
+            Kun aktive services overvåges. Servicen har status @header.StatusText. @header.StatusDescription
+        </km-alert>
+    }
+
+    <div class="grid g4">
+        <section class="card iface" aria-labelledby="monitor-keycontroller">
+            <div class="iface-head">
+                <span class="symbol"><km-icon name="key" /></span>
+                <h2 id="monitor-keycontroller">KeyController</h2>
+            </div>
+            <div><partial name="_Status" model="Model.KeyController" /></div>
+            <p class="small">@(string.IsNullOrWhiteSpace(Model.KeyController.Message) ? Model.KeyController.Description : Model.KeyController.Message)</p>
+        </section>
+        <section class="card iface" aria-labelledby="monitor-rest">
+            <div class="iface-head">
+                <span class="symbol"><km-icon name="server" /></span>
+                <h2 id="monitor-rest">REST API</h2>
+            </div>
+            <div><partial name="_Status" model="Model.Rest" /></div>
+            <p class="small">@(string.IsNullOrWhiteSpace(Model.Rest.Message) ? Model.Rest.Description : Model.Rest.Message)</p>
+        </section>
+        <section class="card iface" aria-labelledby="monitor-mcp">
+            <div class="iface-head">
+                <span class="symbol"><km-icon name="code" /></span>
+                <h2 id="monitor-mcp">MCP</h2>
+            </div>
+            <div><partial name="_Status" model="Model.Mcp" /></div>
+            <p class="small">@(string.IsNullOrWhiteSpace(Model.Mcp.Message) ? Model.Mcp.Description : Model.Mcp.Message)</p>
+        </section>
+        <section class="card iface" aria-labelledby="monitor-tls">
+            <div class="iface-head">
+                <span class="symbol"><km-icon name="lock" /></span>
+                <h2 id="monitor-tls">TLS-certifikat</h2>
+            </div>
+            <div><partial name="_Status" model="Model.Tls" /></div>
+            <p class="small">@(string.IsNullOrWhiteSpace(Model.Tls.Message) ? Model.Tls.Description : Model.Tls.Message)</p>
+            @if (Model.CertificateNotAfter is not null)
+            {
+                <p class="muted small">Udløber <km-time value="@Model.CertificateNotAfter" format="date" />.</p>
+            }
+        </section>
+    </div>
+
+    <km-card title="Tilgængelighed">
+        <partial name="_Availability" model="Model.Availability" />
+        <div class="kv">
+            <div><small>Seneste 24 timer</small><span class="strong">@Model.Availability.PercentText</span></div>
+            <div><small>Seneste 30 dage</small><span class="strong">@Model.Availability30dText</span></div>
+            <div><small>Gennemsnitlig svartid (24 timer)</small><span>@Model.AverageDurationText</span></div>
+            <div><small>Tæller med</small><span>KeyController og REST API</span></div>
+        </div>
+    </km-card>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Kontroller</h2>
+            @if (Model.CanOperate)
+            {
+                <a asp-action="Settings" asp-route-id="@header.Id">Kontrolindstillinger</a>
+            }
+        </div>
+        <partial name="_Checks" model="Model.Checks" />
+    </section>
+
+    <km-card title="Seneste målinger">
+        <partial name="_Results" model="Model.Results" />
+    </km-card>
+</div>

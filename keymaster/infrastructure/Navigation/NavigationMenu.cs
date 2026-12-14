@@ -18,7 +18,10 @@ public static class NavigationMenu
             new("Forbrugere", "Consumers", "Index", "user", null, ["Consumers"]),
             new("Rettigheder", "Permissions", "Index", "shield", null, ["Permissions"])
         ]),
-        new("Drift", []),
+        new("Drift",
+        [
+            new("Overvågning", "Monitoring", "Index", "activity", null, ["Monitoring"])
+        ]),
         new("System",
         [
             new("Revisionslog", "Audit", "Index", "history", AuthorizationPolicies.AdminOnly, ["Audit"]),
