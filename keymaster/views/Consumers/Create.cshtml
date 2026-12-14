@@ -1,0 +1,17 @@
+@model keymaster.ViewModels.Consumers.CreateConsumersViewModel
+@{
+    ViewData["Title"] = "Tilføj forbruger";
+}
+<p class="crumbs"><a asp-action="Index">Forbrugere</a> / Tilføj</p>
+<km-page-header title="Tilføj forbruger" description="En forbruger er et system eller en person, der bruger API-nøgler." />
+
+<section class="card narrow">
+    <form asp-action="Create" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Tilføj forbruger</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

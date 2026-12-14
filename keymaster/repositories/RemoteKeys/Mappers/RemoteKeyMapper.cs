@@ -28,7 +28,44 @@ public static class RemoteKeyMapper
         UpdatedAt = x.UpdatedAt
     };
 
+    public static readonly Expression<Func<RemoteKey, RemoteKeyListItemDto>> ToListItemExpression = x => new RemoteKeyListItemDto
+    {
+        Id = x.Id,
+        ServiceId = x.ServiceId,
+        ServiceName = x.Service!.Name,
+        ServiceEnvironment = x.Service.Environment,
+        ServiceStatus = x.Service.Status,
+        ServiceKeysStale = x.Service.KeysStale,
+        ServiceKeysSyncedAt = x.Service.KeysSyncedAt,
+        RemoteId = x.RemoteId,
+        Name = x.Name,
+        KeyPreview = x.KeyPreview,
+        IsActive = x.IsActive,
+        ContactName = x.ContactName,
+        ContactNote = x.ContactNote,
+        ExpiresAt = x.ExpiresAt,
+        State = x.State,
+        ConsumerId = x.Metadata != null ? x.Metadata.ConsumerId : null,
+        ConsumerName = x.Metadata != null && x.Metadata.Consumer != null ? x.Metadata.Consumer.Name : null,
+        IsSystemKey = x.Metadata != null && x.Metadata.IsSystemKey,
+        PendingOperation = x.Metadata != null ? x.Metadata.PendingOperation : null,
+        RevokedAt = x.Metadata != null ? x.Metadata.RevokedAt : null
+    };
+
     private static readonly Func<RemoteKey, RemoteKeyDto> CompiledToDto = ToDtoExpression.Compile();
+
+    /// <summary>
+    /// Nøglens status. Rækkefølgen er vigtig: tilbagekaldt, fjernet, ukendt udfald, deaktiveret, udløbet, aktiv.
+    /// Filteret i RemoteKeyRepository.SearchAsync følger de samme regler.
+    /// </summary>
+    public static KeyStatus StatusOf(
+        RemoteKeyState state, bool isActive, DateTime? expiresAt, KeyPendingOperation? pending, DateTime? revokedAt, DateTime now) =>
+        revokedAt is not null ? KeyStatus.Revoked
+        : state == RemoteKeyState.Removed ? KeyStatus.Removed
+        : pending is not null ? KeyStatus.UnknownOutcome
+        : !isActive ? KeyStatus.Inactive
+        : expiresAt is { } expires && DateTime.SpecifyKind(expires, DateTimeKind.Utc) <= now ? KeyStatus.Expired
+        : KeyStatus.Active;
 
     public static RemoteKeyDto ToDto(this RemoteKey entity) => CompiledToDto(entity);
 

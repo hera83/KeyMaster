@@ -136,6 +136,123 @@ namespace keymaster.data.Migrations
                     b.ToTable("AuditEntries");
                 });
 
+            modelBuilder.Entity("keymaster.Data.Models.Consumer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrimaryEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecondaryEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Consumers");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.KeyMetadataEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ConsumerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSystemKey")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OutcomeNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingOperation")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PendingSince")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RemoteKeyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecondaryEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumerId");
+
+                    b.HasIndex("RemoteKeyId")
+                        .IsUnique();
+
+                    b.HasIndex("ServiceId", "PendingOperation");
+
+                    b.ToTable("KeyMetadataEntries");
+                });
+
             modelBuilder.Entity("keymaster.Data.Models.Lease", b =>
                 {
                     b.Property<Guid>("Id")
@@ -692,6 +809,31 @@ namespace keymaster.data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("keymaster.Data.Models.KeyMetadataEntry", b =>
+                {
+                    b.HasOne("keymaster.Data.Models.Consumer", "Consumer")
+                        .WithMany()
+                        .HasForeignKey("ConsumerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("keymaster.Data.Models.RemoteKey", "RemoteKey")
+                        .WithOne("Metadata")
+                        .HasForeignKey("keymaster.Data.Models.KeyMetadataEntry", "RemoteKeyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("keymaster.Data.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Consumer");
+
+                    b.Navigation("RemoteKey");
+
+                    b.Navigation("Service");
+                });
+
             modelBuilder.Entity("keymaster.Data.Models.RemoteKey", b =>
                 {
                     b.HasOne("keymaster.Data.Models.Service", "Service")
@@ -761,6 +903,11 @@ namespace keymaster.data.Migrations
                     b.Navigation("Service");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.RemoteKey", b =>
+                {
+                    b.Navigation("Metadata");
                 });
 
             modelBuilder.Entity("keymaster.Data.Models.Service", b =>

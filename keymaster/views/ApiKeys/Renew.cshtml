@@ -1,0 +1,30 @@
+@model keymaster.ViewModels.ApiKeys.RenewApiKeysViewModel
+@{
+    ViewData["Title"] = $"Forny udløb – {Model.KeyName}";
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.KeyName</a> / Forny udløb</p>
+<km-page-header title="Forny udløb" description="@Model.ServiceText" />
+
+<div class="stack narrow">
+    <km-alert tone="info">Fornyelse ændrer udløbet for både REST og MCP. Nøglens værdi er den samme.</km-alert>
+    <section class="card">
+        <form asp-action="Renew" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="ExpectedVersion" />
+            <div class="kv">
+                <div><small>Nøgle</small><span>@Model.KeyName</span></div>
+                <div><small>Nuværende udløb</small><span>@Model.CurrentExpiryText</span></div>
+            </div>
+            <div class="field">
+                <label asp-for="ValidThrough"></label>
+                <input asp-for="ValidThrough" min="@Model.MinDate" aria-describedby="renew-help" />
+                <span asp-validation-for="ValidThrough"></span>
+                <p class="muted tiny" id="renew-help">Nøglen virker til og med datoen.</p>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn primary"><km-icon name="clock" />Forny</button>
+                <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+</div>

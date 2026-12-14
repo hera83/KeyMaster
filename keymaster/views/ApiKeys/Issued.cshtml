@@ -1,0 +1,34 @@
+@model keymaster.ViewModels.ApiKeys.IssuedApiKeysViewModel
+@{
+    var title = Model.IsRotation ? "Nøgle roteret · visning én gang" : "Nøgle oprettet · visning én gang";
+    ViewData["Title"] = Model.Secret is null ? "Nøglen kan ikke vises" : title;
+}
+@if (Model.Secret is null)
+{
+    <km-page-header title="Nøglen kan ikke vises" />
+    <section class="card narrow">
+        <km-state kind="denied" title="Nøglen er allerede vist, eller visningen er udløbet" icon="lock">
+            KeyMaster gemmer aldrig nøglens værdi, så den kan ikke vises igen. Har du ikke kopieret den, så rotér nøglen for at få en ny værdi.
+        </km-state>
+        <div class="actions-row">
+            <a class="btn primary" asp-action="Index">Til API-nøgler</a>
+        </div>
+    </section>
+}
+else
+{
+    <km-page-header title="@title" description="@($"{Model.KeyName} · {Model.ServiceText}")" />
+    <div class="stack narrow">
+        <section class="card stack">
+            <km-secret-once label="API-nøgle" value="@Model.Secret.Reveal()"
+                            warning="Nøglen vises kun denne ene gang og kan ikke hentes igen. Kopiér den nu, og giv den direkte til forbrugeren ad en sikker vej." />
+            <km-alert tone="info">
+                Nøglen sendes i headeren <span class="mono">x-api-key</span> og virker for både REST og MCP på servicen.
+                @(Model.IsRotation ? "Den gamle værdi virker ikke længere." : "")
+            </km-alert>
+            <div class="actions-row">
+                <a class="btn primary" asp-action="Details" asp-route-id="@Model.KeyId">Jeg har kopieret nøglen</a>
+            </div>
+        </section>
+    </div>
+}

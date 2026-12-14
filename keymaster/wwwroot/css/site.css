@@ -1687,3 +1687,16 @@ fieldset.form-stack > legend {
     margin-bottom: 8px;
     padding: 0;
 }
+
+/* ---------------------------------------------------------------------
+   API-nøgler (step 09)
+   --------------------------------------------------------------------- */
+.inline-form {
+    display: inline-block;
+    margin-left: 8px;
+}
+
+.prewrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

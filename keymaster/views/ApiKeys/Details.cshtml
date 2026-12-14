@@ -1,0 +1,117 @@
+@model keymaster.ViewModels.ApiKeys.DetailsApiKeysViewModel
+@{
+    ViewData["Title"] = $"Nøgle – {Model.Name}";
+    var returnUrl = Url.Action("Details", new { id = Model.Id });
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / @Model.Name</p>
+<km-page-header title="@Model.Name" description="@($"{Model.ServiceName} · {Model.EnvironmentText}")">
+    @if (Model.CanEdit)
+    {
+        <a class="btn" asp-action="Edit" asp-route-id="@Model.Id"><km-icon name="edit" />Redigér</a>
+    }
+    @if (Model.CanRenew)
+    {
+        <a class="btn" asp-action="Renew" asp-route-id="@Model.Id"><km-icon name="clock" />Forny udløb</a>
+    }
+    @if (Model.CanRotate)
+    {
+        <a class="btn" asp-action="Rotate" asp-route-id="@Model.Id"><km-icon name="refresh" />Rotér nøgle</a>
+    }
+    @if (Model.CanDeactivate)
+    {
+        <km-confirm action="@Url.Action("Deactivate", new { id = Model.Id })"
+                    button-text="Deaktivér" button-icon="pause" button-class="btn"
+                    title="Deaktivér nøgle"
+                    consequence="@($"{Model.Name} holder op med at virke for både REST og MCP på {Model.ServiceName}, indtil den aktiveres igen.{(Model.IsSystemKey ? " Det er KeyMasters overvågningsnøgle, så overvågningen stopper." : "")}")"
+                    confirm-text="Deaktivér" tone="danger" require-reason="true">
+            <input type="hidden" name="ExpectedVersion" value="@Model.ExpectedVersion" />
+        </km-confirm>
+    }
+    @if (Model.CanReactivate)
+    {
+        <km-confirm action="@Url.Action("Reactivate", new { id = Model.Id })"
+                    button-text="Aktivér igen" button-icon="play" button-class="btn"
+                    title="Aktivér nøgle igen"
+                    consequence="@($"{Model.Name} virker igen for både REST og MCP på {Model.ServiceName}.")"
+                    confirm-text="Aktivér" tone="primary">
+            <input type="hidden" name="ExpectedVersion" value="@Model.ExpectedVersion" />
+        </km-confirm>
+    }
+    @if (Model.CanRevoke)
+    {
+        <a class="btn danger" asp-action="Revoke" asp-route-id="@Model.Id"><km-icon name="trash" />Tilbagekald</a>
+    }
+</km-page-header>
+
+<div class="stack">
+    @if (Model.OutcomeNote is not null)
+    {
+        <km-alert tone="warning" title="Resultat af afstemning">@Model.OutcomeNote</km-alert>
+    }
+    @if (Model.BlockedReason is not null && Model.CanManage)
+    {
+        <km-alert tone="@(Model.PendingRollover ? "warning" : "info")" title="Nøglen kan ikke ændres lige nu">
+            @Model.BlockedReason
+            @if (Model.PendingRollover && Model.CanSync)
+            {
+                <form asp-controller="Services" asp-action="Sync" asp-route-id="@Model.ServiceId" method="post" class="inline-form">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button type="submit" class="btn small"><km-icon name="refresh" />Synkronisér servicen</button>
+                </form>
+            }
+        </km-alert>
+    }
+    @if (Model.IsSystemKey)
+    {
+        <km-alert tone="info" title="KeyMasters overvågningsnøgle">
+            KeyMaster bruger nøglen til at overvåge REST og MCP. Værdien ligger krypteret i secret store og vises aldrig. Rotation gemmer den nye værdi i secret store.
+        </km-alert>
+    }
+
+    <div class="grid g2">
+        <km-card title="Nøgle">
+            <div class="kv">
+                <div><small>Service</small><span><a asp-action="Service" asp-route-id="@Model.ServiceId">@Model.ServiceName</a> (@Model.EnvironmentText)</span></div>
+                <div><small>Forbruger</small><span>@if (Model.ConsumerId is not null) { <a asp-controller="Consumers" asp-action="Details" asp-route-id="@Model.ConsumerId">@Model.ConsumerName</a> } else { <span class="muted">Ingen</span> }</span></div>
+                <div><small>Ejer</small><span>@(Model.OwnerName ?? "–")</span></div>
+                <div><small>E-mail</small><span>@(Model.OwnerEmail ?? "–")</span></div>
+                @if (Model.SecondaryEmail is not null)
+                {
+                    <div><small>Sekundær e-mail</small><span>@Model.SecondaryEmail</span></div>
+                }
+                <div><small>Nøglefingeraftryk</small><span class="mono">@Model.KeyPreview</span></div>
+                <div><small>Udløb</small><span>@if (Model.ExpiryTone is not null) { <km-badge tone="@Model.ExpiryTone">@Model.ExpiryText</km-badge> } else { @Model.ExpiryText }</span></div>
+                <div><small>Status</small><span><km-badge tone="@Model.StatusTone">@Model.StatusText</km-badge></span></div>
+                <div><small>Rettigheder</small><span>@Model.PermissionsText</span></div>
+            </div>
+            <p class="muted small">@Model.StatusDescription</p>
+        </km-card>
+
+        <km-card title="Formål og historik">
+            <div class="kv">
+                <div><small>Formål</small><span>@(Model.Purpose ?? "–")</span></div>
+                <div><small>Oprettet på servicen</small><span><km-time value="@Model.RemoteCreatedAt" /></span></div>
+                <div><small>Sidst ændret på servicen</small><span><km-time value="@Model.RemoteUpdatedAt" /></span></div>
+                <div><small>Sidst roteret</small><span><km-time value="@Model.RolledOverAt" fallback="aldrig" /></span></div>
+                <div><small>Sidst set ved synkronisering</small><span><km-time value="@Model.LastSeenAt" /></span></div>
+                @if (Model.RevokedAt is not null)
+                {
+                    <div><small>Tilbagekaldt</small><span><km-time value="@Model.RevokedAt" /></span></div>
+                }
+                else if (Model.RemovedAt is not null)
+                {
+                    <div><small>Fjernet på servicen</small><span><km-time value="@Model.RemovedAt" /></span></div>
+                }
+                <div><small>Nøglens id på servicen</small><span class="mono">@Model.RemoteId</span></div>
+                <div><small>Kontrakt</small><span>@Model.ContractText</span></div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Notes))
+            {
+                <h3 class="small">Noter</h3>
+                <p class="prewrap">@Model.Notes</p>
+            }
+        </km-card>
+    </div>
+
+    <km-alert tone="info">Samme nøgle og udløbsdato for REST og MCP. KeyMaster viser aldrig nøglens værdi efter oprettelse eller rotation.</km-alert>
+</div>

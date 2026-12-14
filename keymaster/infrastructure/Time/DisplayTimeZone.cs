@@ -39,6 +39,19 @@ public class DisplayTimeZone
     /// </summary>
     public string Format(DateTime utc, string format = DateTimeFormat) => ToLocal(utc).ToString(format, CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Udløbstidspunktet i UTC for en nøgle, der er gyldig til og med datoen: midnat efter datoen i visningstidszonen.
+    /// Servicen afviser nøglen fra og med det tidspunkt.
+    /// </summary>
+    public DateTime EndOfDayUtc(DateOnly validThrough) => ToUtc(validThrough.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+    /// <summary>Den sidste dato, et udløbstidspunkt (UTC) gælder til og med i visningstidszonen. Null for ingen udløb.</summary>
+    public DateOnly? ValidThrough(DateTime? expiresAtUtc) =>
+        expiresAtUtc is { } value ? DateOnly.FromDateTime(ToLocal(value).AddTicks(-1)) : null;
+
+    /// <summary>Dags dato i visningstidszonen.</summary>
+    public DateOnly Today(DateTime utcNow) => DateOnly.FromDateTime(ToLocal(utcNow));
+
     public static DateTime AsUtc(DateTime value) => value.Kind switch
     {
         DateTimeKind.Utc => value,

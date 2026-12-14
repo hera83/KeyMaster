@@ -17,6 +17,8 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<RemoteKey> RemoteKeys => Set<RemoteKey>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<Lease> Leases => Set<Lease>();
+    public DbSet<Consumer> Consumers => Set<Consumer>();
+    public DbSet<KeyMetadataEntry> KeyMetadataEntries => Set<KeyMetadataEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

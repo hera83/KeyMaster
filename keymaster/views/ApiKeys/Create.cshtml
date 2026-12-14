@@ -1,0 +1,55 @@
+@model keymaster.ViewModels.ApiKeys.CreateApiKeysViewModel
+@{
+    ViewData["Title"] = "Opret fælles API-nøgle";
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / Opret</p>
+<km-page-header title="Opret fælles API-nøgle" description="Nøglen vises kun én gang, når den er oprettet." />
+
+<div class="stack narrow">
+    <km-alert tone="info">Nøglen gælder for servicen, ikke særskilt for REST og MCP.</km-alert>
+
+    @if (Model.ServiceOptions.Count == 0)
+    {
+        <section class="card">
+            <km-state kind="empty" title="Ingen services at oprette nøgler på" icon="server">
+                Du har ikke adgang til nogen aktive services. En service bliver aktiv, når Master Key er testet.
+            </km-state>
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <form asp-action="Create" method="post" class="form-stack">
+                <div asp-validation-summary="ModelOnly"></div>
+                <input type="hidden" asp-for="FromService" />
+
+                <div class="field">
+                    <label asp-for="ServiceId"></label>
+                    <select asp-for="ServiceId">
+                        <option value="">Vælg service</option>
+                        @foreach (var option in Model.ServiceOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected" disabled="@option.Disabled">@option.Text</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ServiceId"></span>
+                    <p class="muted tiny">Kun aktive services kan få nye nøgler. En nøgle kan ikke flyttes til en anden service bagefter.</p>
+                </div>
+
+                <partial name="_KeyFields" model="Model" />
+
+                <div class="form-actions">
+                    <button type="submit" class="btn primary"><km-icon name="key" />Opret nøgle</button>
+                    @if (Model.FromService && Model.ServiceId is not null)
+                    {
+                        <a class="btn" asp-action="Service" asp-route-id="@Model.ServiceId">Annullér</a>
+                    }
+                    else
+                    {
+                        <a class="btn" asp-action="Index">Annullér</a>
+                    }
+                </div>
+            </form>
+        </section>
+    }
+</div>

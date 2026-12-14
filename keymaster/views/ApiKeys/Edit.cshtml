@@ -1,0 +1,32 @@
+@model keymaster.ViewModels.ApiKeys.EditApiKeysViewModel
+@{
+    ViewData["Title"] = $"Redigér nøgle – {Model.Name}";
+    ViewData["RemoteDisabled"] = Model.RemoteBlockedReason is not null;
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a> / Redigér</p>
+<km-page-header title="Redigér nøgle" description="@Model.ServiceText" />
+
+<div class="stack narrow">
+    @if (Model.RemoteBlockedReason is not null)
+    {
+        <km-alert tone="info" title="Felterne på servicen kan ikke ændres lige nu">@Model.RemoteBlockedReason KeyMasters egne felter kan stadig gemmes.</km-alert>
+    }
+    <section class="card">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="ExpectedVersion" />
+
+            <div class="kv">
+                <div><small>Service</small><span>@Model.ServiceText</span></div>
+                <div><small>Nøglefingeraftryk</small><span class="mono">@Model.KeyPreview</span></div>
+            </div>
+
+            <partial name="_KeyFields" model="Model" view-data="ViewData" />
+
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem ændringer</button>
+                <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+</div>

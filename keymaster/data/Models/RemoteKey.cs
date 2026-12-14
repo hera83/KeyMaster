@@ -34,4 +34,7 @@ public class RemoteKey : EntityBase
 
     /// <summary>Tælles op, hver gang udløbet ændres. Udløbsadviseringer (step 14) sendes pr. revision, så de ikke gentages.</summary>
     public int ExpiryRevision { get; set; }
+
+    /// <summary>KeyMasters egne oplysninger om nøglen (forbruger, e-mails, noter), eller null.</summary>
+    public KeyMetadataEntry? Metadata { get; set; }
 }

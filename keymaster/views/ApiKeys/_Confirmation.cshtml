@@ -1,0 +1,14 @@
+@model keymaster.ViewModels.ApiKeys.KeyConfirmationViewModel
+<div class="kv">
+    <div><small>Nøgle</small><span>@Model.KeyName <small class="muted mono">@Model.KeyPreview</small></span></div>
+    <div><small>Service</small><span>@Model.ServiceText</span></div>
+    <div><small>Forbruger</small><span>@(Model.ConsumerName ?? "Ingen")</span></div>
+    <div><small>Status</small><span><km-badge tone="@Model.StatusTone">@Model.StatusText</km-badge></span></div>
+</div>
+<input type="hidden" asp-for="ExpectedVersion" />
+<div class="field">
+    <label asp-for="Reason"></label>
+    <textarea asp-for="Reason" rows="3"></textarea>
+    <span asp-validation-for="Reason"></span>
+    <p class="muted tiny">Gemmes i revisionsloggen.</p>
+</div>

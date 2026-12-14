@@ -13,7 +13,10 @@ public static class NavigationMenu
         new("Arbejdsområde",
         [
             new("Dashboard", "Home", "Index", "home", null, ["Home"]),
-            new("Services", "Services", "Index", "server", null, ["Services"])
+            new("Services", "Services", "Index", "server", null, ["Services"]),
+            new("API-nøgler", "ApiKeys", "Index", "key", null, ["ApiKeys"]),
+            new("Forbrugere", "Consumers", "Index", "user", null, ["Consumers"]),
+            new("Rettigheder", "Permissions", "Index", "shield", null, ["Permissions"])
         ]),
         new("Drift", []),
         new("System",

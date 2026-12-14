@@ -431,7 +431,8 @@ public static class ServicesViewModelMapper
     };
 
     public static string KeySyncText(KeySyncResultDto result) =>
-        $"{result.KeyCount} nøgler ({result.Added} nye, {result.Updated} ændrede, {result.Removed} fjernede).";
+        $"{result.KeyCount} nøgler ({result.Added} nye, {result.Updated} ændrede, {result.Removed} fjernede)." +
+        (result.Reconciled > 0 ? $" {result.Reconciled} ventende handlinger er afstemt." : string.Empty);
 
     private static AuditRecord Record(ServiceDto dto, string action, string? changes = null, string? reason = null) => new()
     {

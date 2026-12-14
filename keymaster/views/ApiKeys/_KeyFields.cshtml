@@ -1,0 +1,66 @@
+@model keymaster.ViewModels.ApiKeys.KeyFormViewModel
+@{
+    var remoteDisabled = ViewData["RemoteDisabled"] as bool? ?? false;
+}
+<fieldset class="form-stack">
+    <legend>På servicen</legend>
+    <p class="muted tiny">Gemmes i servicens KeyController og gælder for både REST og MCP.</p>
+    <div class="form-grid">
+        <div class="field">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" autocomplete="off" readonly="@remoteDisabled" />
+            <span asp-validation-for="Name"></span>
+        </div>
+        <div class="field">
+            <label asp-for="OwnerName"></label>
+            <input asp-for="OwnerName" autocomplete="off" readonly="@remoteDisabled" />
+            <span asp-validation-for="OwnerName"></span>
+        </div>
+        <div class="field">
+            <label asp-for="ValidThrough"></label>
+            <input asp-for="ValidThrough" min="@Model.MinDate" aria-describedby="valid-through-help" readonly="@remoteDisabled" />
+            <span asp-validation-for="ValidThrough"></span>
+            <p class="muted tiny" id="valid-through-help">Nøglen virker til og med datoen. Tom betyder intet udløb.</p>
+        </div>
+        <div class="field full">
+            <label asp-for="Purpose"></label>
+            <textarea asp-for="Purpose" rows="2" readonly="@remoteDisabled"></textarea>
+            <span asp-validation-for="Purpose"></span>
+        </div>
+    </div>
+</fieldset>
+
+<fieldset class="form-stack">
+    <legend>Kun i KeyMaster</legend>
+    <p class="muted tiny">Bruges til overblik og advisering. Sendes ikke til servicen.</p>
+    <div class="form-grid">
+        <div class="field">
+            <label asp-for="ConsumerId"></label>
+            <select asp-for="ConsumerId">
+                <option value="">Ingen forbruger</option>
+                @foreach (var option in Model.ConsumerOptions)
+                {
+                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                }
+            </select>
+            <span asp-validation-for="ConsumerId"></span>
+            <p class="muted tiny"><a asp-controller="Consumers" asp-action="Create">Tilføj forbruger</a></p>
+        </div>
+        <div class="field">
+            <label asp-for="OwnerEmail"></label>
+            <input asp-for="OwnerEmail" autocomplete="off" />
+            <span asp-validation-for="OwnerEmail"></span>
+        </div>
+        <div class="field">
+            <label asp-for="SecondaryEmail"></label>
+            <input asp-for="SecondaryEmail" autocomplete="off" />
+            <span asp-validation-for="SecondaryEmail"></span>
+        </div>
+        <div class="field full">
+            <label asp-for="Notes"></label>
+            <textarea asp-for="Notes" rows="3"></textarea>
+            <span asp-validation-for="Notes"></span>
+            <p class="muted tiny">Skriv aldrig nøgler eller adgangskoder her.</p>
+        </div>
+    </div>
+</fieldset>

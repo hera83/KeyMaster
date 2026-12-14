@@ -1,0 +1,82 @@
+@model List<keymaster.ViewModels.ApiKeys.ApiKeyListItemViewModel>
+@{
+    var showService = ViewData["ShowService"] as bool? ?? true;
+    var showConsumer = ViewData["ShowConsumer"] as bool? ?? true;
+    var caption = ViewData["Caption"] as string ?? "API-nøgler";
+}
+<div class="table-wrap">
+    <table>
+        <caption class="visually-hidden">@caption</caption>
+        <thead>
+            <tr>
+                <th scope="col">Nøgle</th>
+                @if (showService)
+                {
+                    <th scope="col">Service</th>
+                }
+                @if (showConsumer)
+                {
+                    <th scope="col">Forbruger</th>
+                }
+                <th scope="col">Rettigheder</th>
+                <th scope="col">Udløb</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions"><span class="visually-hidden">Detaljer</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var key in Model)
+            {
+                <tr>
+                    <td>
+                        <a class="strong" asp-controller="ApiKeys" asp-action="Details" asp-route-id="@key.Id">@key.Name</a>
+                        <small class="muted mono">@key.KeyPreview</small>
+                        @if (key.IsSystemKey)
+                        {
+                            <small><km-badge tone="blue" icon="monitor">Overvågningsnøgle</km-badge></small>
+                        }
+                    </td>
+                    @if (showService)
+                    {
+                        <td>
+                            <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@key.ServiceId">@key.ServiceName</a>
+                            <small class="muted">@key.EnvironmentText</small>
+                        </td>
+                    }
+                    @if (showConsumer)
+                    {
+                        <td>
+                            @if (key.ConsumerId is not null)
+                            {
+                                <a asp-controller="Consumers" asp-action="Details" asp-route-id="@key.ConsumerId">@key.ConsumerName</a>
+                            }
+                            else
+                            {
+                                <span class="muted">–</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(key.OwnerName))
+                            {
+                                <small class="muted">Ansvarlig: @key.OwnerName</small>
+                            }
+                        </td>
+                    }
+                    <td><span class="tag" title="KeyController-standarden har ikke rettigheder pr. nøgle">N/A</span></td>
+                    <td>
+                        @if (key.ExpiryTone is not null)
+                        {
+                            <km-badge tone="@key.ExpiryTone">@key.ExpiryText</km-badge>
+                        }
+                        else
+                        {
+                            @key.ExpiryText
+                        }
+                    </td>
+                    <td><km-badge tone="@key.StatusTone" title="@key.StatusDescription">@key.StatusText</km-badge></td>
+                    <td class="actions">
+                        <a class="btn small" asp-controller="ApiKeys" asp-action="Details" asp-route-id="@key.Id">Detaljer<span class="visually-hidden"> om @key.Name</span></a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

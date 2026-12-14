@@ -2,6 +2,7 @@ using keymaster.Data.Models;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Managers.Services.Dtos;
 using keymaster.Managers.Services.Interfaces;
+using keymaster.Repositories.KeyMetadataEntries.Interfaces;
 using keymaster.Repositories.Secrets.Dtos;
 using keymaster.Repositories.Secrets.Interfaces;
 using keymaster.Repositories.Services.Dtos;
@@ -18,7 +19,8 @@ namespace keymaster.Managers.Services;
 public class ServiceManager(
     IServiceRepository serviceRepository,
     IUserServiceScopeRepository userServiceScopeRepository,
-    ISecretRepository secretRepository) : IServiceManager
+    ISecretRepository secretRepository,
+    IKeyMetadataEntryRepository keyMetadataEntryRepository) : IServiceManager
 {
     public Task<ServiceSearchResultDto> SearchAsync(SearchServicesDto search, CancellationToken cancellationToken = default) =>
         serviceRepository.SearchAsync(search, cancellationToken);
@@ -78,8 +80,17 @@ public class ServiceManager(
     public Task<ServiceKeyResult> ReplaceMasterKeyAsync(Guid id, string masterKey, CancellationToken cancellationToken = default) =>
         SetKeyAsync(id, ServiceCredentialPurpose.Master, SecretPurposes.ServiceMasterKey, masterKey, cancellationToken);
 
-    public Task<ServiceKeyResult> SetMonitorKeyAsync(Guid id, string monitorKey, CancellationToken cancellationToken = default) =>
-        SetKeyAsync(id, ServiceCredentialPurpose.Monitor, SecretPurposes.ServiceMonitorKey, monitorKey, cancellationToken);
+    public async Task<ServiceKeyResult> SetMonitorKeyAsync(Guid id, string monitorKey, CancellationToken cancellationToken = default)
+    {
+        var result = await SetKeyAsync(id, ServiceCredentialPurpose.Monitor, SecretPurposes.ServiceMonitorKey, monitorKey, cancellationToken);
+        if (result is ServiceKeyResult.Added or ServiceKeyResult.Replaced)
+        {
+            // En nøgle, der er sat i hånden, er ikke KeyMasters egen. Den tidligere systemnøgle mister markeringen.
+            await keyMetadataEntryRepository.ClearSystemKeyAsync(id, cancellationToken);
+        }
+
+        return result;
+    }
 
     public async Task<ServiceKeyResult> RemoveMonitorKeyAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -100,6 +111,7 @@ public class ServiceManager(
         }
 
         await secretRepository.DeleteAsync(secretId.Value, cancellationToken);
+        await keyMetadataEntryRepository.ClearSystemKeyAsync(id, cancellationToken);
         return ServiceKeyResult.Removed;
     }
 

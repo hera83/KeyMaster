@@ -4,6 +4,8 @@ using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.KeySync.Interfaces;
+using keymaster.Repositories.KeyMetadataEntries.Dtos;
+using keymaster.Repositories.KeyMetadataEntries.Interfaces;
 using keymaster.Repositories.Leases.Interfaces;
 using keymaster.Repositories.RemoteKeys.Dtos;
 using keymaster.Repositories.RemoteKeys.Interfaces;
@@ -26,6 +28,7 @@ namespace keymaster.Managers.KeySync;
 public class KeySyncManager(
     IServiceRepository serviceRepository,
     IRemoteKeyRepository remoteKeyRepository,
+    IKeyMetadataEntryRepository keyMetadataEntryRepository,
     ISyncRunRepository syncRunRepository,
     ILeaseRepository leaseRepository,
     ISecretRepository secretRepository,
@@ -38,6 +41,9 @@ public class KeySyncManager(
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
 
     public static string LeaseName(Guid serviceId) => $"keysync:{serviceId}";
+
+    /// <summary>Tolerance for forskel mellem servicens og KeyMasters ure, når en handling med ukendt udfald afstemmes.</summary>
+    public static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
 
     public async Task<MasterKeyTestResultDto> TestMasterKeyAsync(Guid serviceId, CancellationToken cancellationToken = default)
     {
@@ -230,6 +236,8 @@ public class KeySyncManager(
                 $"Udløser: {trigger.GetDisplayName()}. {Counts(applied)}"), cancellationToken);
         }
 
+        var reconciled = await ReconcileAsync(service, startedAt, cancellationToken);
+
         return new KeySyncResultDto
         {
             Status = KeySyncStatus.Succeeded,
@@ -238,8 +246,107 @@ public class KeySyncManager(
             KeyCount = applied.KeyCount,
             Added = applied.Added,
             Updated = applied.Updated,
-            Removed = applied.Removed
+            Removed = applied.Removed,
+            Reconciled = reconciled
         };
+    }
+
+    /// <summary>
+    /// Afstemmer oprettelser og rotationer med ukendt udfald mod den nye kopi. Kører under servicens lease efter et komplet svar,
+    /// og kun for handlinger, der startede før synkroniseringen. Intet gentages: KeyMaster finder kun ud af, hvad der skete.
+    /// </summary>
+    private async Task<int> ReconcileAsync(ServiceDto service, DateTime startedAt, CancellationToken cancellationToken)
+    {
+        var pending = (await keyMetadataEntryRepository.GetPendingAsync(service.Id, cancellationToken))
+            .Where(x => x.PendingSince < startedAt)
+            .ToList();
+        if (pending.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = await remoteKeyRepository.GetByServiceAsync(service.Id, cancellationToken);
+        var reconciled = 0;
+        foreach (var entry in pending)
+        {
+            var since = entry.PendingSince!.Value - ClockSkew;
+            if (entry.PendingOperation == KeyPendingOperation.Create)
+            {
+                await ReconcileCreateAsync(service, entry, keys, since, cancellationToken);
+            }
+            else
+            {
+                await ReconcileRolloverAsync(service, entry, keys, since, cancellationToken);
+            }
+
+            reconciled++;
+        }
+
+        return reconciled;
+    }
+
+    private async Task ReconcileCreateAsync(
+        ServiceDto service, KeyMetadataEntryDto entry, List<RemoteKeyDto> keys, DateTime since, CancellationToken cancellationToken)
+    {
+        // Kandidater: nøgler med samme navn, oprettet efter handlingen startede, som KeyMaster ikke allerede kender.
+        List<RemoteKeyDto> candidates = [];
+        foreach (var key in keys.Where(x => x.State == RemoteKeyState.Present && x.Name == entry.PendingName && x.RemoteCreatedAt >= since))
+        {
+            if (await keyMetadataEntryRepository.GetByRemoteKeyAsync(key.Id, cancellationToken) is null)
+            {
+                candidates.Add(key);
+            }
+        }
+
+        var name = entry.PendingName ?? string.Empty;
+        if (candidates.Count == 1)
+        {
+            var key = candidates[0];
+            await keyMetadataEntryRepository.LinkPendingCreateAsync(entry.Id, key.Id,
+                "Oprettelsen blev udført, men servicen svarede ikke, så nøglens værdi blev aldrig vist. Rotér nøglen for at få en værdi, du kan se.",
+                cancellationToken);
+            await auditTrail.RecordAsync(KeyRecord(service, key.RemoteId.ToString(), key.Name, AuditResult.Success,
+                $"Oprettelse med ukendt udfald: nøglen blev oprettet ({key.KeyPreview}). Værdien blev ikke vist, så nøglen skal roteres."),
+                cancellationToken);
+            return;
+        }
+
+        await keyMetadataEntryRepository.DeleteAsync(entry.Id, cancellationToken);
+        await auditTrail.RecordAsync(candidates.Count == 0
+            ? KeyRecord(service, null, name, AuditResult.Failure, "Oprettelse med ukendt udfald: nøglen blev ikke oprettet på servicen.")
+            : KeyRecord(service, null, name, AuditResult.Unknown,
+                $"Oprettelse med ukendt udfald: {candidates.Count} nye nøgler med samme navn. KeyMaster kan ikke afgøre, hvilken der er den rigtige. " +
+                "Kontrollér dem på listen, og tilbagekald dem, der ikke bruges."),
+            cancellationToken);
+    }
+
+    private async Task ReconcileRolloverAsync(
+        ServiceDto service, KeyMetadataEntryDto entry, List<RemoteKeyDto> keys, DateTime since, CancellationToken cancellationToken)
+    {
+        var key = keys.FirstOrDefault(x => x.Id == entry.RemoteKeyId);
+        string note;
+        AuditResult result;
+        if (key is null || key.State == RemoteKeyState.Removed)
+        {
+            note = "Nøglen findes ikke længere på servicen.";
+            result = AuditResult.Unknown;
+        }
+        else if (key.RolledOverAt is { } rolledOver && rolledOver >= since)
+        {
+            note = entry.IsSystemKey
+                ? "Rotationen blev udført, men den nye værdi blev ikke gemt. Overvågningsnøglen i secret store virker ikke længere. Rotér igen."
+                : "Rotationen blev udført, men servicen svarede ikke, så den nye værdi blev aldrig vist. Den gamle værdi virker ikke længere. Rotér igen for at få en værdi, du kan se.";
+            result = AuditResult.Success;
+        }
+        else
+        {
+            note = "Rotationen blev ikke udført. Den gamle værdi virker stadig.";
+            result = AuditResult.Failure;
+        }
+
+        await keyMetadataEntryRepository.ResolvePendingAsync(entry.Id, note, cancellationToken);
+        await auditTrail.RecordAsync(KeyRecord(service, key?.RemoteId.ToString(), key?.Name ?? "(ukendt nøgle)", result,
+            $"Rotation med ukendt udfald: {note}"), cancellationToken);
     }
 
     /// <summary>Forbindelsen med Master Key fra secret store, eller en forklaring på, hvad der mangler.</summary>
@@ -282,6 +389,19 @@ public class KeySyncManager(
 
     private static string Counts(ApplySnapshotResultDto applied) =>
         $"Nøgler: {applied.KeyCount} ({applied.Added} nye, {applied.Updated} ændrede, {applied.Removed} fjernede)";
+
+    private static AuditRecord KeyRecord(ServiceDto service, string? keyId, string keyName, AuditResult result, string changes) => new()
+    {
+        Action = AuditActions.KeyReconciled,
+        Result = result,
+        TargetType = AuditTargets.ApiKey,
+        TargetId = keyId,
+        TargetName = keyName,
+        ServiceId = service.Id,
+        ServiceName = service.Name,
+        Environment = service.Environment.GetDisplayName(),
+        Changes = changes
+    };
 
     private static AuditRecord Record(ServiceDto service, string action, AuditResult result, string changes) => new()
     {

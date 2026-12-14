@@ -1,0 +1,20 @@
+@{
+    ViewData["Title"] = "Rettigheder";
+}
+<km-page-header title="Rettigheder" description="Rettigheder pr. API-nøgle på servicerne." />
+
+<div class="stack narrow">
+    <km-alert tone="info" title="Rettigheder er service-specifikke">
+        KeyController-standarden (v1) har ingen rettigheder pr. nøgle: en udstedt nøgle har den adgang, servicen giver alle udstedte nøgler,
+        og kun Master Key kan administrere nøgler. Derfor viser KeyMaster <strong>N/A</strong> i kolonnen Rettigheder.
+    </km-alert>
+    <section class="card">
+        <km-state kind="not-configured" title="Ingen services understøtter rettigheder endnu" icon="shield">
+            Når en service understøtter rettigheder i sin KeyController-kontrakt, kan de ses og ændres her og på nøglens side.
+            Indtil da styres adgangen af nøglens status og udløb.
+        </km-state>
+        <div class="actions-row">
+            <a class="btn" asp-controller="ApiKeys" asp-action="Index"><km-icon name="key" />Til API-nøgler</a>
+        </div>
+    </section>
+</div>

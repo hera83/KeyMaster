@@ -9,6 +9,8 @@ namespace keymaster.Repositories.RemoteKeys;
 
 public class RemoteKeyRepository(KeyMasterDbContext dbContext) : IRemoteKeyRepository
 {
+    public const int MaxPageSize = 500;
+
     public async Task<ApplySnapshotResultDto> ApplySnapshotAsync(
         Guid serviceId, IReadOnlyCollection<RemoteKeySnapshotItemDto> keys, DateTime seenAt, CancellationToken cancellationToken = default)
     {
@@ -83,4 +85,112 @@ public class RemoteKeyRepository(KeyMasterDbContext dbContext) : IRemoteKeyRepos
             Removed = counts.Where(x => x.State == RemoteKeyState.Removed).Sum(x => x.Count)
         };
     }
+
+    public Task<RemoteKeyDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        dbContext.RemoteKeys.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(RemoteKeyMapper.ToDtoExpression)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<RemoteKeyDto?> GetByRemoteIdAsync(Guid serviceId, Guid remoteId, CancellationToken cancellationToken = default) =>
+        dbContext.RemoteKeys.AsNoTracking()
+            .Where(x => x.ServiceId == serviceId && x.RemoteId == remoteId)
+            .Select(RemoteKeyMapper.ToDtoExpression)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<RemoteKeySearchResultDto> SearchAsync(SearchRemoteKeysDto search, CancellationToken cancellationToken = default)
+    {
+        var page = Math.Max(1, search.Page);
+        var pageSize = Math.Clamp(search.PageSize, 1, MaxPageSize);
+        var now = search.Now;
+
+        var query = dbContext.RemoteKeys.AsNoTracking().Where(x => x.Service!.Status != ServiceStatus.Archived);
+        if (!search.Access.AllServices)
+        {
+            var environments = search.Access.Environments.Distinct().ToList();
+            var serviceIds = search.Access.ServiceIds.Distinct().ToList();
+            query = query.Where(x => environments.Contains(x.Service!.Environment) || serviceIds.Contains(x.ServiceId));
+        }
+        if (search.ServiceId is { } serviceId)
+        {
+            query = query.Where(x => x.ServiceId == serviceId);
+        }
+        if (search.ConsumerId is { } consumerId)
+        {
+            query = query.Where(x => x.Metadata!.ConsumerId == consumerId);
+        }
+        if (!string.IsNullOrWhiteSpace(search.Text))
+        {
+            var pattern = "%" + EscapeLike(search.Text.Trim()) + "%";
+            query = query.Where(x =>
+                EF.Functions.Like(x.Name, pattern, "\\") ||
+                EF.Functions.Like(x.KeyPreview, pattern, "\\") ||
+                EF.Functions.Like(x.ContactName ?? string.Empty, pattern, "\\") ||
+                EF.Functions.Like(x.ContactNote ?? string.Empty, pattern, "\\") ||
+                EF.Functions.Like(x.Service!.Name, pattern, "\\") ||
+                EF.Functions.Like(x.Metadata!.Consumer!.Name ?? string.Empty, pattern, "\\"));
+        }
+
+        // Samme regler og rækkefølge som RemoteKeyMapper.StatusOf.
+        query = search.Status switch
+        {
+            KeyStatus.Revoked => query.Where(x => x.Metadata!.RevokedAt != null),
+            KeyStatus.Removed => query.Where(x => x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Removed),
+            KeyStatus.UnknownOutcome => query.Where(x => x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Present &&
+                                                         x.Metadata!.PendingOperation != null),
+            KeyStatus.Inactive => query.Where(x => x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Present &&
+                                                   x.Metadata!.PendingOperation == null && !x.IsActive),
+            KeyStatus.Expired => query.Where(x => x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Present &&
+                                                  x.Metadata!.PendingOperation == null && x.IsActive && x.ExpiresAt != null && x.ExpiresAt <= now),
+            KeyStatus.Active => query.Where(x => x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Present &&
+                                                 x.Metadata!.PendingOperation == null && x.IsActive && (x.ExpiresAt == null || x.ExpiresAt > now)),
+            _ => query
+        };
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.Service!.Name).ThenBy(x => x.Service!.Environment).ThenBy(x => x.Name).ThenBy(x => x.RemoteId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(RemoteKeyMapper.ToListItemExpression)
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in items)
+        {
+            item.Status = RemoteKeyMapper.StatusOf(item.State, item.IsActive, item.ExpiresAt, item.PendingOperation, item.RevokedAt, now);
+        }
+
+        return new RemoteKeySearchResultDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
+    }
+
+    public async Task<RemoteKeyDto> UpsertAsync(Guid serviceId, RemoteKeySnapshotItemDto key, DateTime seenAt, CancellationToken cancellationToken = default)
+    {
+        var entity = await dbContext.RemoteKeys.FirstOrDefaultAsync(x => x.ServiceId == serviceId && x.RemoteId == key.RemoteId, cancellationToken);
+        if (entity is null)
+        {
+            entity = key.ToEntity(serviceId, seenAt);
+            dbContext.RemoteKeys.Add(entity);
+        }
+        else
+        {
+            key.ApplyTo(entity);
+            entity.State = RemoteKeyState.Present;
+            entity.RemovedAt = null;
+            entity.LastSeenAt = seenAt;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return entity.ToDto();
+    }
+
+    public async Task<bool> MarkRemovedAsync(Guid id, DateTime removedAt, CancellationToken cancellationToken = default) =>
+        await dbContext.RemoteKeys
+            .Where(x => x.Id == id && x.State == RemoteKeyState.Present)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.State, RemoteKeyState.Removed)
+                .SetProperty(x => x.RemovedAt, removedAt)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), cancellationToken) > 0;
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

@@ -1,0 +1,94 @@
+@model keymaster.ViewModels.ApiKeys.ServiceApiKeysViewModel
+@{
+    ViewData["Title"] = $"API-nøgler – {Model.Header.Name}";
+    var header = Model.Header;
+    var returnUrl = Url.Action("Service", new { id = header.Id });
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")" />
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    @if (Model.IsStale)
+    {
+        <km-alert tone="warning" title="Kopien af nøglerne kan være forældet">
+            Seneste synkronisering fejlede <km-time value="@Model.KeysSyncAttemptedAt" />. Kopien er fra <km-time value="@Model.KeysSyncedAt" fallback="ingen synkronisering" />.
+        </km-alert>
+    }
+    <partial name="_PendingCreates" model="Model.PendingCreates" />
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Fælles API-nøgler</h2>
+            @if (Model.CanManage)
+            {
+                <div class="actions-row">
+                    @if (Model.CanCreate)
+                    {
+                        <a class="btn primary" asp-action="Create" asp-route-serviceId="@header.Id"><km-icon name="plus" />Opret nøgle</a>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn primary" disabled aria-describedby="create-unavailable"><km-icon name="plus" />Opret nøgle</button>
+                    }
+                    @if (header.Status == keymaster.Data.Models.ServiceStatus.Active)
+                    {
+                        <form asp-controller="Services" asp-action="Sync" asp-route-id="@header.Id" method="post">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" class="btn"><km-icon name="refresh" />Synkronisér</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+        <km-alert tone="info">
+            Nøgler synkroniseres fra KeyController; REST og MCP har ikke separate nøglelister. Seneste synkronisering: <km-time value="@Model.KeysSyncedAt" fallback="aldrig" />.
+        </km-alert>
+        @if (Model.CanManage && Model.CreateUnavailableReason is not null)
+        {
+            <p class="muted small" id="create-unavailable">@Model.CreateUnavailableReason</p>
+        }
+
+        @if (Model.Items.Count == 0)
+        {
+            <km-state kind="empty" title="Servicen har ingen nøgler i KeyMaster" icon="key">
+                Synkronisér servicen for at hente nøglerne fra KeyController@(Model.CanCreate ? ", eller opret en ny nøgle" : "").
+            </km-state>
+        }
+        else
+        {
+            ViewData["ShowService"] = false;
+            ViewData["Caption"] = $"API-nøgler på {header.Name}";
+            <partial name="_KeysTable" model="Model.Items" view-data="ViewData" />
+            <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+        }
+    </section>
+
+    @if (Model.CanCreateMonitorKey || Model.HasMonitorKey)
+    {
+        <km-card title="Overvågningsnøgle">
+            <p>
+                KeyMaster bruger en almindelig nøgle på servicen til at overvåge REST og MCP. Det er den eneste nøgle, KeyMaster gemmer, og den ligger krypteret i secret store.
+                @if (Model.HasMonitorKey)
+                {
+                    <span>Servicen har en overvågningsnøgle@(Model.MonitorKeyIsSystemKey ? ", som KeyMaster har oprettet (markeret Overvågningsnøgle i tabellen)" : ", som er sat i hånden")</span>
+                }
+                else
+                {
+                    <span>Servicen har ingen overvågningsnøgle endnu.</span>
+                }
+            </p>
+            @if (Model.CanCreateMonitorKey)
+            {
+                <div class="actions-row">
+                    <km-confirm action="@Url.Action("CreateMonitorKey", new { id = header.Id })"
+                                button-text="@(Model.HasMonitorKey ? "Opret ny overvågningsnøgle" : "Opret overvågningsnøgle")" button-icon="monitor" button-class="btn"
+                                title="Opret overvågningsnøgle"
+                                consequence="@($"KeyMaster opretter nøglen \"KeyMaster overvågning\" på {header.Name} og gemmer værdien i secret store. Værdien vises ikke.{(Model.HasMonitorKey ? " Den nuværende overvågningsnøgle bliver erstattet i KeyMaster, men den findes stadig på servicen, indtil den tilbagekaldes." : "")}")"
+                                confirm-text="Opret" tone="primary" />
+                </div>
+            }
+        </km-card>
+    }
+</div>

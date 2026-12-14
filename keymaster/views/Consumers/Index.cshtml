@@ -1,0 +1,52 @@
+@model keymaster.ViewModels.Consumers.IndexConsumersViewModel
+@{
+    ViewData["Title"] = "Forbrugere";
+}
+<km-page-header title="Forbrugere" description="Systemer og personer, der bruger API-nøglerne. Antal nøgler tæller kun services, du har adgang til.">
+    @if (Model.CanManage)
+    {
+        <a class="btn primary" asp-action="Create"><km-icon name="plus" />Tilføj forbruger</a>
+    }
+</km-page-header>
+
+<section class="card">
+    @if (Model.Items.Count == 0)
+    {
+        <km-state kind="empty" title="Ingen forbrugere endnu" icon="user">
+            En forbruger samler de nøgler, ét system eller én person bruger, på tværs af services.
+        </km-state>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Forbrugere</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Navn</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Ansvarlig</th>
+                        <th scope="col">E-mail</th>
+                        <th scope="col">Services</th>
+                        <th scope="col">Nøgler</th>
+                        <th scope="col" class="actions"><span class="visually-hidden">Detaljer</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td><a class="strong" asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
+                            <td>@item.TypeText</td>
+                            <td>@(item.OwnerName ?? "–")</td>
+                            <td>@(item.PrimaryEmail ?? "–")</td>
+                            <td>@item.ServiceCount</td>
+                            <td>@item.KeyCount</td>
+                            <td class="actions"><a class="btn small" asp-action="Details" asp-route-id="@item.Id" aria-label="Detaljer for @item.Name">Detaljer</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

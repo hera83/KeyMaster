@@ -1,0 +1,25 @@
+@model keymaster.ViewModels.ApiKeys.RotateApiKeysViewModel
+@{
+    ViewData["Title"] = $"Rotér nøgle – {Model.KeyName}";
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.KeyName</a> / Rotér</p>
+<km-page-header title="Rotér nøgle" description="@Model.ServiceText" />
+
+<div class="stack narrow">
+    <km-alert tone="warning" title="Ændringen påvirker både REST og MCP">
+        Kontroller afhængige integrationer, før du roterer. Den gamle værdi holder op med at virke med det samme.
+        @(Model.IsSystemKey ? "Det er KeyMasters overvågningsnøgle: den nye værdi gemmes i secret store og vises ikke." : "Den nye værdi vises kun én gang.")
+    </km-alert>
+    <section class="card">
+        <form asp-action="Rotate" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <partial name="_Confirmation" model="Model" />
+            <label class="checkline"><input asp-for="Confirmed" /> @Html.DisplayNameFor(m => m.Confirmed)</label>
+            <span asp-validation-for="Confirmed"></span>
+            <div class="form-actions">
+                <button type="submit" class="btn primary"><km-icon name="refresh" />Rotér nøgle</button>
+                <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+</div>

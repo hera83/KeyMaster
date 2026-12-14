@@ -16,4 +16,24 @@ public interface IRemoteKeyRepository
     Task<List<RemoteKeyDto>> GetByServiceAsync(Guid serviceId, CancellationToken cancellationToken = default);
 
     Task<RemoteKeyCountsDto> GetCountsAsync(Guid serviceId, CancellationToken cancellationToken = default);
+
+    Task<RemoteKeyDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Nøglen med servicens id, eller null.</summary>
+    Task<RemoteKeyDto?> GetByRemoteIdAsync(Guid serviceId, Guid remoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Nøgler på tværs af services med servicen, forbrugeren og status, filtreret på brugerens adgang.
+    /// Arkiverede services er ikke med. Sorteret efter service og navn.
+    /// </summary>
+    Task<RemoteKeySearchResultDto> SearchAsync(SearchRemoteKeysDto search, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Skriver én nøgle, som servicen netop har svaret med (efter en handling i KeyMaster), og markerer den som til stede.
+    /// Kaldes kun med servicens eget svar og under servicens lease, så synkroniseringen ikke skriver samtidig.
+    /// </summary>
+    Task<RemoteKeyDto> UpsertAsync(Guid serviceId, RemoteKeySnapshotItemDto key, DateTime seenAt, CancellationToken cancellationToken = default);
+
+    /// <summary>Markerer nøglen som fjernet på servicen (fx efter tilbagekald eller 404). Rækken bevares. False, hvis den ikke var til stede.</summary>
+    Task<bool> MarkRemovedAsync(Guid id, DateTime removedAt, CancellationToken cancellationToken = default);
 }

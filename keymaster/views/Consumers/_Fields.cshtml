@@ -1,0 +1,40 @@
+@model keymaster.ViewModels.Consumers.ConsumerFormViewModel
+@using keymaster.Data.Models
+<div class="form-grid">
+    <div class="field">
+        <label asp-for="Name"></label>
+        <input asp-for="Name" autocomplete="off" />
+        <span asp-validation-for="Name"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Type"></label>
+        <select asp-for="Type" asp-items="Html.GetEnumSelectList<ConsumerType>()"></select>
+        <span asp-validation-for="Type"></span>
+    </div>
+    <div class="field">
+        <label asp-for="OwnerName"></label>
+        <input asp-for="OwnerName" autocomplete="off" />
+        <span asp-validation-for="OwnerName"></span>
+    </div>
+    <div class="field">
+        <label asp-for="PrimaryEmail"></label>
+        <input asp-for="PrimaryEmail" autocomplete="off" />
+        <span asp-validation-for="PrimaryEmail"></span>
+    </div>
+    <div class="field">
+        <label asp-for="SecondaryEmail"></label>
+        <input asp-for="SecondaryEmail" autocomplete="off" />
+        <span asp-validation-for="SecondaryEmail"></span>
+    </div>
+    <div class="field full">
+        <label asp-for="Purpose"></label>
+        <textarea asp-for="Purpose" rows="2"></textarea>
+        <span asp-validation-for="Purpose"></span>
+    </div>
+    <div class="field full">
+        <label asp-for="Notes"></label>
+        <textarea asp-for="Notes" rows="3"></textarea>
+        <span asp-validation-for="Notes"></span>
+        <p class="muted tiny">Skriv aldrig nøgler eller adgangskoder her.</p>
+    </div>
+</div>

@@ -1,0 +1,16 @@
+@model List<keymaster.ViewModels.ApiKeys.PendingCreateViewModel>
+@if (Model.Count > 0)
+{
+    <km-alert tone="warning" title="Oprettelser med ukendt udfald">
+        Servicen svarede ikke, da nøglerne nedenfor blev oprettet. De oprettes ikke igen automatisk. Synkronisér servicen: KeyMaster finder derefter ud af, om nøglen findes, og knytter forbruger og noter til den.
+        <ul>
+            @foreach (var pending in Model)
+            {
+                <li>
+                    <strong>@pending.Name</strong> på <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@pending.ServiceId">@pending.ServiceText</a>,
+                    forsøgt <km-time value="@pending.PendingSince" />@(pending.ConsumerName is null ? "" : $", forbruger {pending.ConsumerName}")
+                </li>
+            }
+        </ul>
+    </km-alert>
+}

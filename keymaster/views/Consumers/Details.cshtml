@@ -1,0 +1,55 @@
+@model keymaster.ViewModels.Consumers.DetailsConsumersViewModel
+@{
+    ViewData["Title"] = $"Forbruger – {Model.Name}";
+    ViewData["ShowConsumer"] = false;
+    ViewData["Caption"] = $"Nøgler for {Model.Name}";
+}
+<p class="crumbs"><a asp-action="Index">Forbrugere</a> / @Model.Name</p>
+<km-page-header title="@Model.Name" description="@Model.TypeText">
+    @if (Model.CanManage)
+    {
+        <a class="btn" asp-action="Edit" asp-route-id="@Model.Id"><km-icon name="edit" />Redigér</a>
+        <km-confirm action="@Url.Action("Delete", new { id = Model.Id })" button-text="Slet" button-icon="trash" button-class="btn danger"
+                    title="Slet forbruger" tone="danger" confirm-value="@Model.Name"
+                    consequence="Forbrugeren slettes. Nøglerne bevares uden forbruger og virker som før."
+                    confirm-text="Slet forbruger" />
+    }
+</km-page-header>
+
+<div class="stack">
+    <div class="grid g2">
+        <km-card title="Oplysninger">
+            <div class="kv">
+                <div><small>Type</small><span>@Model.TypeText</span></div>
+                <div><small>Ansvarlig</small><span>@(Model.OwnerName ?? "–")</span></div>
+                <div><small>E-mail</small><span>@(Model.PrimaryEmail ?? "–")</span></div>
+                <div><small>Sekundær e-mail</small><span>@(Model.SecondaryEmail ?? "–")</span></div>
+                <div><small>Oprettet</small><span><km-time value="@Model.CreatedAt" format="date" /></span></div>
+            </div>
+        </km-card>
+        <km-card title="Formål og noter">
+            <p class="prewrap">@(Model.Purpose ?? "Intet formål angivet.")</p>
+            @if (Model.Notes is not null)
+            {
+                <p class="prewrap muted">@Model.Notes</p>
+            }
+        </km-card>
+    </div>
+
+    <km-card title="@($"Nøgler ({Model.TotalKeyCount})")">
+        @if (Model.Keys.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen nøgler" icon="key">
+                Forbrugeren har ingen nøgler på de services, du har adgang til. Vælg forbrugeren, når du opretter eller redigerer en nøgle.
+            </km-state>
+        }
+        else
+        {
+            <partial name="~/views/ApiKeys/_KeysTable.cshtml" model="Model.Keys" view-data="ViewData" />
+            @if (Model.TotalKeyCount > Model.Keys.Count)
+            {
+                <p class="muted small">Viser de første @Model.Keys.Count. <a asp-controller="ApiKeys" asp-action="Index" asp-route-consumerId="@Model.Id">Se alle på API-nøgler</a>.</p>
+            }
+        }
+    </km-card>
+</div>

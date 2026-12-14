@@ -112,10 +112,10 @@ public class ServicesController(
         return RedirectToAction(nameof(KeyController), new { id });
     }
 
-    /// <summary>Synkroniserer servicens nøgler nu. Kun et komplet svar skrives, og en fejl sletter intet.</summary>
+    /// <summary>Synkroniserer servicens nøgler nu. Kun et komplet svar skrives, og en fejl sletter intet. returnUrl sender tilbage til en lokal side (fx fanen API-nøgler).</summary>
     [HttpPost]
     [Authorize(Policy = AuthorizationPolicies.KeyManagement)]
-    public async Task<IActionResult> Sync(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Sync(Guid id, [FromForm] string? returnUrl, CancellationToken cancellationToken)
     {
         var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
         if (denied is not null)
@@ -140,7 +140,7 @@ public class ServicesController(
                 break;
         }
 
-        return RedirectToAction(nameof(KeyController), new { id });
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(KeyController), new { id });
     }
 
     [HttpGet]

@@ -16,4 +16,7 @@ public class KeySyncResultDto
     public int Added { get; set; }
     public int Updated { get; set; }
     public int Removed { get; set; }
+
+    /// <summary>Handlinger med ukendt udfald, som synkroniseringen afstemte.</summary>
+    public int Reconciled { get; set; }
 }

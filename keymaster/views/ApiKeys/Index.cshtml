@@ -1,0 +1,90 @@
+@model keymaster.ViewModels.ApiKeys.IndexApiKeysViewModel
+@{
+    ViewData["Title"] = "API-nøgler";
+}
+<km-page-header title="API-nøgler" description="Én fælles nøgle pr. service, uanset REST og MCP.">
+    @if (Model.CanManage)
+    {
+        <a class="btn primary" asp-action="Create"><km-icon name="plus" />Opret nøgle</a>
+    }
+</km-page-header>
+
+<div class="stack">
+    <partial name="_PendingCreates" model="Model.PendingCreates" />
+
+    <section class="card">
+        <div class="card-head"><h2>Alle API-nøgler</h2></div>
+        @if (!Model.HasAnyAccess)
+        {
+            <km-state kind="denied" title="Du har ikke adgang til nogen services endnu" icon="lock">
+                En administrator giver adgang til miljøer eller enkelte services på siden Brugere.
+            </km-state>
+        }
+        else
+        {
+            <km-filter-bar label="Filtrér nøgler" class="labeled">
+                <div class="toolbar-field">
+                    <label for="keys-q">Søg</label>
+                    <input type="search" id="keys-q" name="q" value="@Model.Q" placeholder="Søg nøgle, service eller forbruger…" />
+                </div>
+                <div class="toolbar-field">
+                    <label for="keys-service">Service</label>
+                    <select id="keys-service" name="serviceId">
+                        <option value="">Alle</option>
+                        @foreach (var option in Model.ServiceOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="toolbar-field">
+                    <label for="keys-consumer">Forbruger</label>
+                    <select id="keys-consumer" name="consumerId">
+                        <option value="">Alle</option>
+                        @foreach (var option in Model.ConsumerOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="toolbar-field">
+                    <label for="keys-status">Status</label>
+                    <select id="keys-status" name="status">
+                        <option value="">Alle statusser</option>
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="toolbar-actions">
+                    <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+                    @if (Model.HasFilter)
+                    {
+                        <a class="btn" asp-action="Index">Nulstil</a>
+                    }
+                </div>
+            </km-filter-bar>
+
+            @if (Model.Items.Count == 0)
+            {
+                @if (Model.HasFilter)
+                {
+                    <km-state kind="empty" title="Ingen nøgler passer til filteret" icon="search" />
+                }
+                else
+                {
+                    <km-state kind="empty" title="Ingen nøgler endnu" icon="key">
+                        Nøglerne synkroniseres fra servicernes KeyController. @(Model.CanManage ? "Opret en ny nøgle med knappen Opret nøgle." : "")
+                    </km-state>
+                }
+            }
+            else
+            {
+                <partial name="_KeysTable" model="Model.Items" />
+                <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+            }
+        }
+    </section>
+</div>
+<p class="footnote">Rettigheder vises som N/A: KeyController-standarden har ikke rettigheder pr. nøgle. En nøgle virker på hele servicen, både REST og MCP.</p>

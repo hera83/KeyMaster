@@ -1,0 +1,17 @@
+@model keymaster.ViewModels.Consumers.EditConsumersViewModel
+@{
+    ViewData["Title"] = $"Redigér forbruger – {Model.Name}";
+}
+<p class="crumbs"><a asp-action="Index">Forbrugere</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a> / Redigér</p>
+<km-page-header title="Redigér forbruger" />
+
+<section class="card narrow">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem ændringer</button>
+            <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+        </div>
+    </form>
+</section>

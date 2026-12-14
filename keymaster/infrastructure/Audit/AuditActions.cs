@@ -38,6 +38,20 @@ public static class AuditActions
     public const string ServiceActivated = "service.activated";
     public const string ServiceKeysSynced = "service.keys_synced";
     public const string ServiceKeysSyncFailed = "service.keys_sync_failed";
+    public const string ServiceMonitorKeyCreated = "service.monitor_key_created";
+
+    public const string KeyCreated = "key.created";
+    public const string KeyUpdated = "key.updated";
+    public const string KeyRenewed = "key.renewed";
+    public const string KeyDeactivated = "key.deactivated";
+    public const string KeyReactivated = "key.reactivated";
+    public const string KeyRotated = "key.rotated";
+    public const string KeyRevoked = "key.revoked";
+    public const string KeyReconciled = "key.reconciled";
+
+    public const string ConsumerCreated = "consumer.created";
+    public const string ConsumerUpdated = "consumer.updated";
+    public const string ConsumerDeleted = "consumer.deleted";
 
     private static readonly Dictionary<string, string> Names = new()
     {
@@ -69,7 +83,19 @@ public static class AuditActions
         [ServiceMasterKeyTested] = "Master Key testet",
         [ServiceActivated] = "Service aktiveret",
         [ServiceKeysSynced] = "Nøgler synkroniseret",
-        [ServiceKeysSyncFailed] = "Planlagt synkronisering fejlede"
+        [ServiceKeysSyncFailed] = "Planlagt synkronisering fejlede",
+        [ServiceMonitorKeyCreated] = "Overvågningsnøgle oprettet på servicen",
+        [KeyCreated] = "API-nøgle oprettet",
+        [KeyUpdated] = "API-nøgle rettet",
+        [KeyRenewed] = "API-nøgle fornyet",
+        [KeyDeactivated] = "API-nøgle deaktiveret",
+        [KeyReactivated] = "API-nøgle reaktiveret",
+        [KeyRotated] = "API-nøgle roteret",
+        [KeyRevoked] = "API-nøgle tilbagekaldt",
+        [KeyReconciled] = "Ukendt udfald afstemt",
+        [ConsumerCreated] = "Forbruger oprettet",
+        [ConsumerUpdated] = "Forbruger rettet",
+        [ConsumerDeleted] = "Forbruger slettet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

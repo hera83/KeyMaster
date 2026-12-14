@@ -1,0 +1,35 @@
+@model keymaster.ViewModels.ApiKeys.RevokeApiKeysViewModel
+@{
+    ViewData["Title"] = $"Tilbagekald nøgle – {Model.KeyName}";
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.KeyName</a> / Tilbagekald</p>
+<km-page-header title="Tilbagekald nøgle" description="@Model.ServiceText" />
+
+<div class="stack narrow">
+    <km-alert tone="danger" title="Permanent: kan ikke fortrydes">
+        Nøglen slettes på servicen og virker ikke længere for REST og MCP. KeyMaster bevarer historikken med status Tilbagekaldt.
+        Kontroller afhængige integrationer først.
+        @if (Model.IsSystemKey)
+        {
+            <strong>Det er KeyMasters overvågningsnøgle. Overvågningen af REST og MCP stopper, og nøglen fjernes fra secret store.</strong>
+        }
+    </km-alert>
+    <section class="card">
+        <form asp-action="Revoke" asp-route-id="@Model.Id" method="post" class="form-stack">
+            <div asp-validation-summary="ModelOnly"></div>
+            <partial name="_Confirmation" model="Model" />
+            <div class="field">
+                <label asp-for="ConfirmName"></label>
+                <input asp-for="ConfirmName" autocomplete="off" spellcheck="false" aria-describedby="confirm-name-help" />
+                <span asp-validation-for="ConfirmName"></span>
+                <p class="muted tiny" id="confirm-name-help">Skriv <strong>@Model.KeyName</strong>.</p>
+            </div>
+            <label class="checkline"><input asp-for="Confirmed" /> @Html.DisplayNameFor(m => m.Confirmed)</label>
+            <span asp-validation-for="Confirmed"></span>
+            <div class="form-actions">
+                <button type="submit" class="btn danger"><km-icon name="trash" />Bekræft</button>
+                <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        </form>
+    </section>
+</div>

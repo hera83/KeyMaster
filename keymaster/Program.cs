@@ -11,6 +11,8 @@ using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
 using keymaster.Infrastructure.Workers;
+using keymaster.Managers.Keys;
+using keymaster.Managers.Keys.Interfaces;
 using keymaster.Managers.KeySync;
 using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Services;
@@ -21,8 +23,12 @@ using keymaster.Repositories.AllowedDestinations;
 using keymaster.Repositories.AllowedDestinations.Interfaces;
 using keymaster.Repositories.AuditEntries;
 using keymaster.Repositories.AuditEntries.Interfaces;
+using keymaster.Repositories.Consumers;
+using keymaster.Repositories.Consumers.Interfaces;
 using keymaster.Repositories.Health;
 using keymaster.Repositories.Health.Interfaces;
+using keymaster.Repositories.KeyMetadataEntries;
+using keymaster.Repositories.KeyMetadataEntries.Interfaces;
 using keymaster.Repositories.Leases;
 using keymaster.Repositories.Leases.Interfaces;
 using keymaster.Repositories.Logs;
@@ -166,6 +172,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 // Visning af tidspunkter i KeyMaster:TimeZone (standard Europe/Copenhagen). Alt gemmes i UTC.
 builder.Services.AddSingleton<DisplayTimeZone>();
 
+// Engangsvisning af rå nøgler efter Opret og Rotér: kun i hukommelsen, bundet til brugeren, i højst 2 minutter.
+builder.Services.AddSingleton<OneTimeSecretStore>();
+
 // app.db (dbcontext.md). Data Source er relativ i appsettings og gøres absolut ud fra ContentRootPath.
 var appDb = new SqliteConnectionStringBuilder(builder.Configuration.GetConnectionString("Default") ?? "Data Source=app_dbs/app.db");
 appDb.DataSource = Path.Combine(builder.Environment.ContentRootPath, appDb.DataSource);
@@ -237,6 +246,8 @@ builder.Services.AddScoped<IUserServiceScopeRepository, UserServiceScopeReposito
 builder.Services.AddScoped<IRemoteKeyRepository, RemoteKeyRepository>();
 builder.Services.AddScoped<ISyncRunRepository, SyncRunRepository>();
 builder.Services.AddScoped<ILeaseRepository, LeaseRepository>();
+builder.Services.AddScoped<IConsumerRepository, ConsumerRepository>();
+builder.Services.AddScoped<IKeyMetadataEntryRepository, KeyMetadataEntryRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -245,10 +256,11 @@ builder.Services.AddScoped<IAuditTrail, AuditTrail>();
 builder.Services.AddScoped<ITwoFactorManager, TwoFactorManager>();
 builder.Services.AddScoped<IServiceManager, ServiceManager>();
 builder.Services.AddScoped<IKeySyncManager, KeySyncManager>();
+builder.Services.AddScoped<IKeyManager, KeyManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
-// forbindelsen pr. kald fra KeySyncManager, så den har ingen egen konfiguration.
+// forbindelsen pr. kald fra KeySyncManager og KeyManager, så den har ingen egen konfiguration.
 builder.Services.AddScoped<IKeyControllerService, KeyControllerService>();
 
 // Workers
