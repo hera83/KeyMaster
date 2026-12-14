@@ -3,11 +3,14 @@ using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Time;
 using keymaster.Managers.Keys.Dtos;
+using keymaster.Managers.Notifications.Dtos;
 using keymaster.Repositories.KeyMetadataEntries.Dtos;
 using keymaster.Repositories.RemoteKeys.Dtos;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.Services.KeyController;
+using keymaster.ViewModels.Notifications;
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.ApiKeys;
 
@@ -276,6 +279,55 @@ public static class ApiKeysViewModelMapper
         model.CurrentExpiryText = fresh.CurrentExpiryText;
         model.MinDate = fresh.MinDate;
     }
+
+    public static MailRulesApiKeysViewModel ToMailRulesApiKeysViewModel(
+        this KeyDetailsDto details, KeyExpiryPlanDto plan, NotificationRuleFormViewModel form, bool canOpenMails, DisplayTimeZone timeZone) => new()
+    {
+        Id = details.Key.Id,
+        KeyName = details.Key.Name,
+        ServiceText = ServiceText(details.Service.Name, details.Service.Environment),
+        ExpiryText = ExpiryText(details.Key.ExpiresAt, timeZone),
+        Form = form,
+        RuleText = plan.RuleScope switch
+        {
+            NotificationProfileScope.Key => "Nøglens egen regel",
+            NotificationProfileScope.Service => "Servicens regel",
+            _ => "Standarden for alle nøgler"
+        } + (plan.RuleEnabled ? string.Empty : " (slået fra)"),
+        NoRemindersReason = plan.NoRemindersReason,
+        KeysStale = plan.KeysStale,
+        IsClosed = IsMailRulesClosed(details),
+        CanOpenMails = canOpenMails,
+        Steps = plan.Steps.Select(step => new KeyMailStepViewModel
+        {
+            Label = step.DaysBefore switch
+            {
+                null => "Ved udløb",
+                1 => "1 dag før",
+                var days => $"{days} dage før"
+            },
+            DueAt = step.DueAt,
+            StateText = step.State.GetDisplayName(),
+            StateTone = step.State == KeyExpiryPlanStepState.Current ? "blue" : "gray",
+            Escalated = step.Escalated,
+            RecipientsText = step.Recipients.Count == 0 ? "Ingen modtagere" : string.Join(", ", step.Recipients)
+        }).ToList(),
+        Mails = plan.Mails.Select(job => new KeyMailViewModel
+        {
+            Id = job.Id,
+            Subject = job.Subject,
+            Recipient = job.Recipient,
+            TypeText = job.TemplateType.GetDisplayName(),
+            StateText = job.State.GetDisplayName(),
+            StateTone = NotificationsViewModelMapper.StateTone(job.State),
+            DueAt = job.DueAt,
+            SentAt = job.SentAt
+        }).ToList()
+    };
+
+    /// <summary>En fjernet eller tilbagekaldt nøgle får ingen mails, så dens regel kan ikke ændres.</summary>
+    public static bool IsMailRulesClosed(KeyDetailsDto details) =>
+        details.Key.State == RemoteKeyState.Removed || details.Metadata?.RevokedAt is not null;
 
     public static T ToKeyConfirmationViewModel<T>(this KeyDetailsDto details) where T : KeyConfirmationViewModel, new()
     {

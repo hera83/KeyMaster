@@ -21,5 +21,11 @@ public enum EmailTemplateType
     KeyExpired,
 
     [Display(Name = "Testmail", Description = "Sendes fra siden Send testmail for at afprøve SMTP-forbindelsen.")]
-    TestMail
+    TestMail,
+
+    [Display(Name = "Nøgle fornyet", Description = "En API-nøgle er fornyet i KeyMaster (kun når mailreglen sender ved fornyelse).")]
+    KeyRenewed,
+
+    [Display(Name = "Nøgle tilbagekaldt", Description = "En API-nøgle er tilbagekaldt i KeyMaster (kun når mailreglen sender ved tilbagekaldelse).")]
+    KeyRevoked
 }

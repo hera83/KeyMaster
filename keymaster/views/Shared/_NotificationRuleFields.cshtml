@@ -1,0 +1,69 @@
+@model keymaster.ViewModels.Shared.NotificationRuleFormViewModel
+@using keymaster.Managers.Notifications.Dtos
+@* Felterne i en mailregel. Bruges med <partial name="_NotificationRuleFields" for="Form" />, så felterne får prefix Form. *@
+<input type="hidden" asp-for="ConcurrencyStamp" />
+<fieldset class="form-stack" disabled="@(!Model.CanEdit)">
+    <legend class="visually-hidden">Mailregel</legend>
+    @if (!Model.IsGlobal)
+    {
+        <km-alert tone="info">
+            Arv: standard → service → nøgle. Den mest specifikke regel gælder helt. Nu arves @(Model.InheritedFrom ?? "standarden"): @Model.InheritedSummary
+        </km-alert>
+        <div class="field">
+            <label asp-for="Mode"></label>
+            <select asp-for="Mode" asp-items="Html.GetEnumSelectList<NotificationRuleMode>()"></select>
+            <span asp-validation-for="Mode"></span>
+            <p class="muted tiny">Arv bruger @(Model.InheritedFrom ?? "standarden"). Slået fra sender ingen mails om nøglerne. Felterne nedenfor gælder kun ved Overskriv.</p>
+        </div>
+    }
+    <div class="grid g2">
+        <section class="card">
+            <div class="card-head"><h2>Udløb af API-nøgler</h2></div>
+            <km-alert tone="info">Én påmindelse pr. nøgle og trin, også når nøglen bruges af både REST og MCP.</km-alert>
+            <div class="field">
+                <label asp-for="ReminderDays"></label>
+                <input asp-for="ReminderDays" placeholder="30,14,7,1" inputmode="numeric" spellcheck="false" />
+                <span asp-validation-for="ReminderDays"></span>
+                <p class="muted tiny">Påmindelserne sendes kl. 08:00 dansk tid. Tomt felt: ingen påmindelser før udløbet.</p>
+            </div>
+            <h3>Andre hændelser</h3>
+            <label class="checkline"><input asp-for="NotifyOnExpiry" /> @Html.DisplayNameFor(m => m.NotifyOnExpiry)</label>
+            <label class="checkline"><input asp-for="NotifyOnRenewal" /> @Html.DisplayNameFor(m => m.NotifyOnRenewal)</label>
+            <label class="checkline"><input asp-for="NotifyOnRevocation" /> @Html.DisplayNameFor(m => m.NotifyOnRevocation)</label>
+        </section>
+        <section class="card">
+            <div class="card-head"><h2>Modtagere og eskalering</h2></div>
+            <h3>Standardmodtagere</h3>
+            <label class="checkline"><input asp-for="NotifyOwner" /> @Html.DisplayNameFor(m => m.NotifyOwner)</label>
+            <label class="checkline"><input asp-for="NotifySecondary" /> @Html.DisplayNameFor(m => m.NotifySecondary)</label>
+            <label class="checkline"><input asp-for="NotifyServiceOwner" /> @Html.DisplayNameFor(m => m.NotifyServiceOwner)</label>
+            <label class="checkline"><input asp-for="NotifyOperations" /> @Html.DisplayNameFor(m => m.NotifyOperations)</label>
+            <p class="muted tiny">Nøglens ejer og sekundære ansvarlige står på nøglen, ellers på forbrugeren. Findes ingen modtager, går mailen til den serviceansvarlige og ellers til driftsteamet.</p>
+            <div class="field">
+                <label asp-for="EscalationDays"></label>
+                <input asp-for="EscalationDays" type="number" min="1" max="365" />
+                <span asp-validation-for="EscalationDays"></span>
+                <p class="muted tiny">Fra så mange dage før udløb og ved udløb får serviceansvarlig og driftsteam også mailen. Tomt felt: kun ved udløb.</p>
+            </div>
+            <div class="field">
+                <label asp-for="ExtraRecipients"></label>
+                <input asp-for="ExtraRecipients" placeholder="drift@example.com" spellcheck="false" />
+                <span asp-validation-for="ExtraRecipients"></span>
+                <p class="muted tiny">Adskil flere adresser med komma eller semikolon.</p>
+            </div>
+            @if (Model.IsGlobal)
+            {
+                <div class="field">
+                    <label asp-for="OperationsRecipients"></label>
+                    <input asp-for="OperationsRecipients" placeholder="drift@example.com" spellcheck="false" />
+                    <span asp-validation-for="OperationsRecipients"></span>
+                    <p class="muted tiny">Driftsteamet får eskalerede påmindelser og påmindelser, når synkroniseringen fejler, og er standardmodtager af hændelser, når alarmreglen og servicen ingen modtagere har.</p>
+                </div>
+            }
+            else
+            {
+                <p class="muted tiny">Driftsteamet: @(Model.OperationsText ?? "ingen adresser. De sættes under Notifikationer → Regler.")</p>
+            }
+        </section>
+    </div>
+</fieldset>

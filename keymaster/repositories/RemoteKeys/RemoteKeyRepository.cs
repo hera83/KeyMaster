@@ -183,6 +183,64 @@ public class RemoteKeyRepository(KeyMasterDbContext dbContext) : IRemoteKeyRepos
         return entity.ToDto();
     }
 
+    public Task<List<KeyNotificationTargetDto>> GetNotificationTargetsAsync(SearchKeyNotificationTargetsDto search, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.RemoteKeys.AsNoTracking();
+        if (search.KeyId is { } keyId)
+        {
+            query = query.Where(x => x.Id == keyId);
+        }
+
+        if (search.ServiceId is { } serviceId)
+        {
+            query = query.Where(x => x.ServiceId == serviceId);
+        }
+
+        if (search.OnlyEligible)
+        {
+            query = query.Where(RemoteKeyMapper.CanGetRemindersExpression);
+        }
+
+        if (search.ExpiresFrom is { } from)
+        {
+            query = query.Where(x => x.ExpiresAt >= from);
+        }
+
+        if (search.ExpiresBefore is { } before)
+        {
+            query = query.Where(x => x.ExpiresAt < before);
+        }
+
+        return query
+            .OrderBy(x => x.ExpiresAt)
+            .Select(x => new KeyNotificationTargetDto
+            {
+                Id = x.Id,
+                ServiceId = x.ServiceId,
+                Name = x.Name,
+                IsActive = x.IsActive,
+                State = x.State,
+                ExpiresAt = x.ExpiresAt,
+                ExpiryRevision = x.ExpiryRevision,
+                RevokedAt = x.Metadata == null ? null : x.Metadata.RevokedAt,
+                IsSystemKey = x.Metadata != null && x.Metadata.IsSystemKey,
+                ContactName = x.ContactName,
+                OwnerEmail = x.Metadata == null ? null : x.Metadata.OwnerEmail,
+                SecondaryEmail = x.Metadata == null ? null : x.Metadata.SecondaryEmail,
+                ConsumerName = x.Metadata == null || x.Metadata.Consumer == null ? null : x.Metadata.Consumer.Name,
+                ConsumerOwnerName = x.Metadata == null || x.Metadata.Consumer == null ? null : x.Metadata.Consumer.OwnerName,
+                ConsumerPrimaryEmail = x.Metadata == null || x.Metadata.Consumer == null ? null : x.Metadata.Consumer.PrimaryEmail,
+                ConsumerSecondaryEmail = x.Metadata == null || x.Metadata.Consumer == null ? null : x.Metadata.Consumer.SecondaryEmail,
+                ServiceName = x.Service!.Name,
+                ServiceEnvironment = x.Service.Environment,
+                ServiceStatus = x.Service.Status,
+                ServiceOwnerEmail = x.Service.OwnerEmail,
+                KeysStale = x.Service.KeysStale,
+                KeysSyncedAt = x.Service.KeysSyncedAt
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> MarkRemovedAsync(Guid id, DateTime removedAt, CancellationToken cancellationToken = default) =>
         await dbContext.RemoteKeys
             .Where(x => x.Id == id && x.State == RemoteKeyState.Present)

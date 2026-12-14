@@ -13,4 +13,7 @@ public class OutboxEventDto
     public DateTime OccurredAt { get; set; }
     public string Payload { get; set; } = string.Empty;
     public DateTime? ProcessedAt { get; set; }
+
+    /// <summary>Hvad afsendelsen gjorde, fx hvor mange mails der blev lagt i kø, eller hvorfor ingen.</summary>
+    public string? ProcessedNote { get; set; }
 }

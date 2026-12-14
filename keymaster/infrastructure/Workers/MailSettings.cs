@@ -26,6 +26,19 @@ public class MailSettings
 
     public int BatchSize { get; init; } = DefaultBatchSize;
 
+    public const int DefaultExpiryIntervalSeconds = 600;
+    public const int MinExpiryIntervalSeconds = 60;
+    public const int MaxExpiryIntervalSeconds = 86400;
+
+    /// <summary>Hvor ofte påmindelserne om udløb planlægges (Notifications:ExpiryIntervalSeconds, standard 10 minutter).</summary>
+    public TimeSpan ExpiryInterval { get; init; } = TimeSpan.FromSeconds(DefaultExpiryIntervalSeconds);
+
+    /// <summary>Hvor ofte outboxen (hændelser og nøglehændelser) gøres til mails.</summary>
+    public static readonly TimeSpan OutboxTick = TimeSpan.FromSeconds(10);
+
+    /// <summary>Hændelser i outboxen pr. gennemløb.</summary>
+    public const int OutboxBatchSize = 50;
+
     public static MailSettings From(IConfiguration configuration)
     {
         var baseUrl = configuration["KeyMaster:BaseUrl"];
@@ -35,7 +48,10 @@ public class MailSettings
         return new MailSettings
         {
             BaseUrl = valid ? uri!.GetLeftPart(UriPartial.Path).TrimEnd('/') : null,
-            BatchSize = Math.Clamp(configuration.GetValue("Mail:BatchSize", DefaultBatchSize), 1, MaxBatchSize)
+            BatchSize = Math.Clamp(configuration.GetValue("Mail:BatchSize", DefaultBatchSize), 1, MaxBatchSize),
+            ExpiryInterval = TimeSpan.FromSeconds(Math.Clamp(
+                configuration.GetValue("Notifications:ExpiryIntervalSeconds", DefaultExpiryIntervalSeconds),
+                MinExpiryIntervalSeconds, MaxExpiryIntervalSeconds))
         };
     }
 

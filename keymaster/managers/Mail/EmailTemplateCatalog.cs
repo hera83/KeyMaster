@@ -39,6 +39,8 @@ public static class EmailTemplateCatalog
         new("owner", "Den ansvarlige", "Mette Hansen"),
         new("expiryDate", "Udløbsdato", "31.12.2026"),
         new("daysRemaining", "Dage til udløb", "14"),
+        new("syncNote", "Om udløbsdatoen er frisk, eller om den er den sidst kendte, fordi synkroniseringen fejler",
+            "Udløbsdatoen er hentet fra servicen 14.12.2026 09:12."),
         AppName,
         Link
     ];
@@ -50,6 +52,8 @@ public static class EmailTemplateCatalog
         [EmailTemplateType.IncidentResolved] = [.. Incident, new("resolvedAt", "Hvornår hændelsen blev løst", "14.12.2026 09:47")],
         [EmailTemplateType.KeyExpiring] = Key,
         [EmailTemplateType.KeyExpired] = Key,
+        [EmailTemplateType.KeyRenewed] = Key,
+        [EmailTemplateType.KeyRevoked] = Key,
         [EmailTemplateType.TestMail] =
         [
             new("recipient", "Modtageren af testmailen", "drift@example.com"),

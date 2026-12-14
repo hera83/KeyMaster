@@ -141,7 +141,13 @@
                                 <tr>
                                     <td>@notification.TypeText</td>
                                     <td><km-time value="@notification.OccurredAt" /></td>
-                                    <td><km-badge tone="@notification.StateTone">@notification.StateText</km-badge></td>
+                                    <td>
+                                        <km-badge tone="@notification.StateTone">@notification.StateText</km-badge>
+                                        @if (notification.Note is not null)
+                                        {
+                                            <div class="muted small">@notification.Note</div>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>

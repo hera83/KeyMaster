@@ -1225,6 +1225,90 @@ namespace keymaster.data.Migrations
                     b.ToTable("NotificationJobs");
                 });
 
+            modelBuilder.Entity("keymaster.Data.Models.NotificationProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("EscalationDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExtraRecipients")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("NotifyOnExpiry")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyOnRenewal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyOnRevocation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyOperations")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifySecondary")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyServiceOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OperationsRecipients")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReminderDays")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RemoteKeyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScopeKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RemoteKeyId");
+
+                    b.HasIndex("ScopeKey")
+                        .IsUnique();
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("NotificationProfiles");
+                });
+
             modelBuilder.Entity("keymaster.Data.Models.OutboxEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1251,6 +1335,13 @@ namespace keymaster.data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProcessedNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RelatedId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ServiceId")
@@ -2058,6 +2149,23 @@ namespace keymaster.data.Migrations
                         .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.NotificationProfile", b =>
+                {
+                    b.HasOne("keymaster.Data.Models.RemoteKey", "RemoteKey")
+                        .WithMany()
+                        .HasForeignKey("RemoteKeyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("keymaster.Data.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("RemoteKey");
 
                     b.Navigation("Service");
                 });

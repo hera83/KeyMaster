@@ -12,5 +12,8 @@ public enum NotificationSource
     KeyExpiry,
 
     [Display(Name = "Testmail")]
-    TestMail
+    TestMail,
+
+    [Display(Name = "Nøglehændelse")]
+    KeyEvent
 }

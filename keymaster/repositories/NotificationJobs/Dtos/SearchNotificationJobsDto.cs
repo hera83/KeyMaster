@@ -12,6 +12,9 @@ public class SearchNotificationJobsDto
 
     public Guid? ServiceId { get; set; }
 
+    /// <summary>Kun mails om denne nøgle eller hændelse (RelatedId).</summary>
+    public Guid? RelatedId { get; set; }
+
     /// <summary>Kun mails for disse services og mails uden service. Null: alle.</summary>
     public List<Guid>? VisibleServiceIds { get; set; }
 

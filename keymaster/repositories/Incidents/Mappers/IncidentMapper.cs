@@ -62,7 +62,8 @@ public static class IncidentMapper
         DedupKey = x.DedupKey,
         OccurredAt = x.OccurredAt,
         Payload = x.Payload,
-        ProcessedAt = x.ProcessedAt
+        ProcessedAt = x.ProcessedAt,
+        ProcessedNote = x.ProcessedNote
     };
 
     /// <summary>Outboxens nøgle: én pr. hændelse og type.</summary>

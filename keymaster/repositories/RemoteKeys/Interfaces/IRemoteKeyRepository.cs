@@ -34,6 +34,12 @@ public interface IRemoteKeyRepository
     /// </summary>
     Task<RemoteKeyDto> UpsertAsync(Guid serviceId, RemoteKeySnapshotItemDto key, DateTime seenAt, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Nøgler med det, notifikationerne skal bruge: udløb, revision, nøglens og forbrugerens e-mails og servicens navn, e-mail og
+    /// synkronisering. Bruges af påmindelserne om udløb og af mails om fornyede og tilbagekaldte nøgler.
+    /// </summary>
+    Task<List<KeyNotificationTargetDto>> GetNotificationTargetsAsync(SearchKeyNotificationTargetsDto search, CancellationToken cancellationToken = default);
+
     /// <summary>Markerer nøglen som fjernet på servicen (fx efter tilbagekald eller 404). Rækken bevares. False, hvis den ikke var til stede.</summary>
     Task<bool> MarkRemovedAsync(Guid id, DateTime removedAt, CancellationToken cancellationToken = default);
 }

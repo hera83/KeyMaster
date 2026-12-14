@@ -1,3 +1,4 @@
+using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Secrets;
@@ -5,9 +6,12 @@ using keymaster.Infrastructure.TagHelpers;
 using keymaster.Infrastructure.Time;
 using keymaster.Managers.Keys.Dtos;
 using keymaster.Managers.Keys.Interfaces;
+using keymaster.Managers.Notifications.Dtos;
+using keymaster.Managers.Notifications.Interfaces;
 using keymaster.Repositories.RemoteKeys.Dtos;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.ViewModels.ApiKeys;
+using keymaster.ViewModels.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,10 +22,12 @@ namespace keymaster.Controllers;
 /// Ændringer kræver Administrator eller API-administrator (KeyManagement) og adgang til servicen. Rotér og Tilbagekald
 /// kræver desuden en genbekræftelse inden for 15 minutter, og overvågningsnøglen kræver Administrator.
 /// Den rå nøgle vises kun én gang efter Opret og Rotér (Issued) og ligger indtil da kun i hukommelsen.
-/// KeyManager skriver handlingerne i revisionsloggen.
+/// KeyManager skriver handlingerne i revisionsloggen. Mailregler for en nøgle vises for alle med adgang til servicen og
+/// ændres af Administrator og API-administrator (NotificationManager skriver i revisionsloggen).
 /// </summary>
 public class ApiKeysController(
     IKeyManager keyManager,
+    INotificationManager notificationManager,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
     OneTimeSecretStore oneTimeSecretStore,
@@ -185,6 +191,74 @@ public class ApiKeysController(
                 TempData.SetError(result.Message);
                 return RedirectToAction(nameof(Details), new { id });
         }
+    }
+
+    /// <summary>
+    /// Mailregler for nøglen: regeltilstand (arv, egen regel eller slået fra), de planlagte påmindelser med modtagere og
+    /// nøglens seneste mails. Visning kræver adgang til servicen, ændringer også Administrator eller API-administrator.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> MailRules(Guid id, CancellationToken cancellationToken)
+    {
+        var (key, denied) = await GetAuthorizedKeyAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var rule = await notificationManager.GetRuleAsync(NotificationProfileScope.Key, id, cancellationToken);
+        if (rule is null)
+        {
+            return NotFound();
+        }
+
+        var canEdit = !ApiKeysViewModelMapper.IsMailRulesClosed(key!) && await CanManageAsync();
+        return await MailRulesView(key!, rule.ToNotificationRuleFormViewModel(canEdit), cancellationToken);
+    }
+
+    [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.KeyManagement)]
+    public async Task<IActionResult> MailRules(Guid id, [Bind(Prefix = "Form")] NotificationRuleFormViewModel form, CancellationToken cancellationToken)
+    {
+        var (key, denied) = await GetAuthorizedKeyAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        if (ApiKeysViewModelMapper.IsMailRulesClosed(key!))
+        {
+            TempData.SetError($"{key!.Key.Name} er fjernet eller tilbagekaldt og får ingen mails, så mailreglerne kan ikke ændres.");
+            return RedirectToAction(nameof(MailRules), new { id });
+        }
+
+        var rule = await notificationManager.GetRuleAsync(NotificationProfileScope.Key, id, cancellationToken);
+        if (rule is null)
+        {
+            return NotFound();
+        }
+
+        if (ModelState.IsValid)
+        {
+            var result = await notificationManager.SaveRuleAsync(
+                NotificationProfileScope.Key, id, form.ToSaveNotificationRuleDto(), form.ConcurrencyStamp, cancellationToken);
+            switch (result.Result)
+            {
+                case NotificationRuleResult.Success:
+                    TempData.SetSuccess($"Mailreglerne for {key!.Key.Name} er gemt ({form.Mode.GetDisplayName()}).");
+                    return RedirectToAction(nameof(MailRules), new { id });
+                case NotificationRuleResult.NotFound:
+                    return NotFound();
+                case NotificationRuleResult.Invalid:
+                    ModelState.AddModelError($"Form.{result.Field}", result.Message ?? "Ugyldig værdi.");
+                    break;
+                default:
+                    ModelState.AddModelError(string.Empty, "Mailreglerne er ændret af en anden, siden du åbnede siden. Indlæs siden igen, og gentag ændringen.");
+                    break;
+            }
+        }
+
+        return await MailRulesView(key!, form.WithDisplay(rule, canEdit: true), cancellationToken);
     }
 
     [HttpGet]
@@ -397,6 +471,18 @@ public class ApiKeysController(
         var options = await keyManager.GetFormOptionsAsync(await serviceAccess.GetAsync(User, cancellationToken), cancellationToken);
         model.FillHeader(key, options, displayTimeZone, Now());
         return View(model);
+    }
+
+    private async Task<IActionResult> MailRulesView(KeyDetailsDto key, NotificationRuleFormViewModel form, CancellationToken cancellationToken)
+    {
+        var plan = await notificationManager.GetKeyPlanAsync(key.Key.Id, cancellationToken);
+        if (plan is null)
+        {
+            return NotFound();
+        }
+
+        var canOpenMails = (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.Operations)).Succeeded;
+        return View(nameof(MailRules), key.ToMailRulesApiKeysViewModel(plan, form, canOpenMails, displayTimeZone));
     }
 
     /// <summary>En valgt udløbsdato skal være i dag eller senere (nøglen er gyldig til og med datoen).</summary>

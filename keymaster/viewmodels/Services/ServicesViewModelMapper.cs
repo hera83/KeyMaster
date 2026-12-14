@@ -8,6 +8,7 @@ using keymaster.Repositories.Services.Dtos;
 using keymaster.Repositories.SyncRuns.Dtos;
 using keymaster.Services.KeyController;
 using keymaster.ViewModels.Monitoring;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.Services;
 
@@ -264,6 +265,13 @@ public static class ServicesViewModelMapper
         Record(dto, AuditActions.ServiceMonitorKeyChanged, changes: $"Overvågningsnøgle: {change}");
 
     /// <summary>Kort beskrivelse til beskeder og revisionsloggen, fx "Address Service (Produktion)".</summary>
+    public static MailRulesServicesViewModel ToMailRulesServicesViewModel(this ServiceDto dto, NotificationRuleFormViewModel form) => new()
+    {
+        Header = dto.ToServiceHeaderViewModel(),
+        Form = form,
+        IsArchived = dto.Status == ServiceStatus.Archived
+    };
+
     public static string Summary(ServiceDto dto) => $"{dto.Name} ({dto.Environment.GetDisplayName()})";
 
     public static string StatusTone(ServiceStatus status) => status switch

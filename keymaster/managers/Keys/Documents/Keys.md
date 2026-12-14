@@ -1,7 +1,7 @@
 # Keys (manager)
 
 **Formål:** fælles API-nøgler på services (oprettelse, rettelse, fornyelse, deaktivering, rotation, tilbagekald og KeyMasters overvågningsnøgle) og forbrugere.
-**Bruger:** `IServiceRepository`, `IRemoteKeyRepository`, `IKeyMetadataEntryRepository`, `IConsumerRepository`, `ILeaseRepository`, `ISecretRepository` (Master Key lige før kaldet og overvågningsnøglen), `IKeyControllerService`, `IAuditTrail`, `DisplayTimeZone` og `TimeProvider`.
+**Bruger:** `IServiceRepository`, `IRemoteKeyRepository`, `IKeyMetadataEntryRepository`, `IConsumerRepository`, `ILeaseRepository`, `ISecretRepository` (Master Key lige før kaldet og overvågningsnøglen), `IKeyControllerService`, `IOutboxEventRepository` (nøglehændelser til mails), `IAuditTrail`, `DisplayTimeZone` og `TimeProvider`.
 **Kaldes af:** `ApiKeysController` og `ConsumersController`.
 
 ## Sådan virker en ændring
@@ -12,6 +12,7 @@
 5. `expectedVersion` er `RemoteUpdatedAt.Ticks` fra den viste side. Passer den ikke med kopien, er udfaldet `Conflict`.
 6. Nøglen hentes igen fra servicen (`GetKeyAsync`). 404 markerer den fjernet (`Removed`). Er den ændret på servicen, opdateres kopien, og udfaldet er `Conflict`, så intet overskrives.
 7. Ændringen sendes, og kopien opdateres kun med servicens eget svar (`UpsertAsync`). Hver handling skrives i revisionsloggen med udfaldet.
+8. En lykkedes fornyelse og tilbagekaldelse lægger en nøglehændelse i outboxen (`KeyRenewed` med DedupKey `key:{id}:KeyRenewed:{revision}` og `KeyRevoked` med `key:{id}:KeyRevoked`). `NotificationManager.DispatchOutboxAsync` gør den til mails efter nøglens mailregel. Payload har kun navn, udløb og revision, aldrig nøglen.
 
 ## Metoder
 | Metode | Beskrivelse |
@@ -39,4 +40,5 @@
 ## Faldgruber
 - Den rå nøgle (`KeySecret`) må kun nå `OneTimeSecretStore` og siden `ApiKeys/Issued`. Den logges, gemmes og redirectes aldrig.
 - `ConnectAsync` og `ToSnapshotItem` findes også i `KeySyncManager`. Ret begge, hvis forbindelsen eller kopien ændres.
+- Påmindelser om udløb lægges ikke i kø her. Planlæggeren (`ExpirySchedulerWorker`) finder ændringen inden for 10 minutter, og mailkøen annullerer forældede påmindelser før hver afsendelse (se `managers/Notifications/Documents/Notifications.md`).
 - Opret og rotér aldrig igen automatisk efter et ukendt udfald. Brugeren synkroniserer, og afstemningen afgør udfaldet.

@@ -71,6 +71,7 @@ public static class AuditActions
     public const string MailRetried = "mail.retried";
     public const string MailCancelled = "mail.cancelled";
     public const string MailTestSent = "mail.test_sent";
+    public const string NotificationRuleUpdated = "notification_rule.updated";
 
     private static readonly Dictionary<string, string> Names = new()
     {
@@ -130,7 +131,8 @@ public static class AuditActions
         [EmailTemplateUpdated] = "E-mailskabelon rettet",
         [MailRetried] = "Mail sendt igen",
         [MailCancelled] = "Mail annulleret",
-        [MailTestSent] = "Testmail sendt"
+        [MailTestSent] = "Testmail sendt",
+        [NotificationRuleUpdated] = "Mailregler rettet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

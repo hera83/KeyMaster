@@ -5,6 +5,7 @@ using keymaster.Extensions;
 using keymaster.Repositories.NotificationJobs.Dtos;
 using keymaster.Repositories.NotificationJobs.Interfaces;
 using keymaster.Repositories.NotificationJobs.Mappers;
+using keymaster.Repositories.RemoteKeys.Mappers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,15 @@ namespace keymaster.Repositories.NotificationJobs;
 public class NotificationJobRepository(KeyMasterDbContext dbContext) : INotificationJobRepository
 {
     public const int MaxPageSize = 200;
+
+    /// <summary>Fejlkoden på påmindelser, der er annulleret, fordi nøglen er ændret.</summary>
+    public const string SupersededErrorCode = "mail.superseded";
+
+    public const string SupersededMessage =
+        "Annulleret automatisk: nøglens udløb er ændret, nøglen er udløbet, eller nøglen kan ikke længere få påmindelser (fjernet, deaktiveret, tilbagekaldt eller servicen arkiveret).";
+
+    public const string EarlierStepMessage =
+        "Annulleret automatisk: et senere trin er nået, før påmindelsen blev sendt. Kun det aktuelle trin sendes.";
 
     public async Task<(NotificationJobChangeResult Result, NotificationJobDto? Job)> EnqueueAsync(CreateNotificationJobDto dto, CancellationToken cancellationToken = default)
     {
@@ -189,6 +199,11 @@ public class NotificationJobRepository(KeyMasterDbContext dbContext) : INotifica
             query = query.Where(x => x.ServiceId == serviceId);
         }
 
+        if (search.RelatedId is { } relatedId)
+        {
+            query = query.Where(x => x.RelatedId == relatedId);
+        }
+
         if (!string.IsNullOrWhiteSpace(search.Text))
         {
             var pattern = $"%{search.Text.Trim()}%";
@@ -249,6 +264,63 @@ public class NotificationJobRepository(KeyMasterDbContext dbContext) : INotifica
                 .SetProperty(j => j.UpdatedAt, now), cancellationToken);
         return updated == 1 ? NotificationJobChangeResult.Success : await MissingOrInvalidAsync(id, cancellationToken);
     }
+
+    public async Task<HashSet<string>> GetExistingDedupKeysAsync(IReadOnlyCollection<string> dedupKeys, CancellationToken cancellationToken = default)
+    {
+        if (dedupKeys.Count == 0)
+        {
+            return [];
+        }
+
+        var keys = dedupKeys.Distinct().ToList();
+        var existing = await dbContext.NotificationJobs.AsNoTracking()
+            .Where(x => x.DedupKey != null && keys.Contains(x.DedupKey))
+            .Select(x => x.DedupKey!)
+            .ToListAsync(cancellationToken);
+        return existing.ToHashSet(StringComparer.Ordinal);
+    }
+
+    public Task<int> CancelStaleKeyRemindersAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        // Nøgler, der stadig kan få påmindelser. En påmindelse er forældet, når nøglen ikke er blandt dem med samme revision,
+        // og en påmindelse før udløbet er forældet, når nøglen er udløbet (den må ikke sige "udløber om 7 dage" bagefter).
+        var eligibleKeys = dbContext.RemoteKeys.Where(RemoteKeyMapper.CanGetRemindersExpression);
+        return PendingKeyReminders(now)
+            .Where(x => !eligibleKeys.Any(k => k.Id == x.RelatedId && k.ExpiryRevision == x.ExpiryRevision &&
+                                               (x.TemplateType != EmailTemplateType.KeyExpiring || k.ExpiresAt > now)))
+            .ExecuteUpdateAsync(x => x
+                .SetProperty(j => j.State, NotificationJobState.Cancelled)
+                .SetProperty(j => j.NextAttemptAt, (DateTime?)null)
+                .SetProperty(j => j.LeaseOwner, (string?)null)
+                .SetProperty(j => j.LeaseUntil, (DateTime?)null)
+                .SetProperty(j => j.ErrorCode, SupersededErrorCode)
+                .SetProperty(j => j.LastError, SupersededMessage)
+                // DedupKey fjernes, så påmindelsen kan lægges i kø igen, hvis nøglen igen kan få påmindelser med samme revision.
+                .SetProperty(j => j.DedupKey, (string?)null)
+                .SetProperty(j => j.UpdatedAt, now), cancellationToken);
+    }
+
+    public Task<int> CancelEarlierKeyRemindersAsync(Guid keyId, int revision, string currentDedupKey, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var prefix = currentDedupKey + ":";
+        return PendingKeyReminders(now)
+            .Where(x => x.RelatedId == keyId && x.ExpiryRevision == revision && x.DedupKey != null && !x.DedupKey.StartsWith(prefix))
+            .ExecuteUpdateAsync(x => x
+                .SetProperty(j => j.State, NotificationJobState.Cancelled)
+                .SetProperty(j => j.NextAttemptAt, (DateTime?)null)
+                .SetProperty(j => j.LeaseOwner, (string?)null)
+                .SetProperty(j => j.LeaseUntil, (DateTime?)null)
+                .SetProperty(j => j.ErrorCode, SupersededErrorCode)
+                .SetProperty(j => j.LastError, EarlierStepMessage)
+                // DedupKey beholdes: et tidligere trin bliver aldrig aktuelt igen for samme revision.
+                .SetProperty(j => j.UpdatedAt, now), cancellationToken);
+    }
+
+    /// <summary>Påmindelser om udløb, der ikke er sendt: Planlagt, Genforsøg og Sender med udløbet lease.</summary>
+    private IQueryable<NotificationJob> PendingKeyReminders(DateTime now) =>
+        dbContext.NotificationJobs.Where(x => x.Source == NotificationSource.KeyExpiry &&
+            (x.State == NotificationJobState.Scheduled || x.State == NotificationJobState.Retrying ||
+             (x.State == NotificationJobState.Sending && x.LeaseUntil != null && x.LeaseUntil < now)));
 
     /// <summary>Mails, der må claimes nu: Planlagt og Genforsøg, der er forfaldne, og Sender med udløbet lease (en instans gik ned).</summary>
     private static IQueryable<NotificationJob> Claimable(IQueryable<NotificationJob> query, DateTime now) =>

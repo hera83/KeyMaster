@@ -8,10 +8,13 @@ using keymaster.Managers.Incidents.Interfaces;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Monitoring.Interfaces;
+using keymaster.Managers.Notifications.Dtos;
+using keymaster.Managers.Notifications.Interfaces;
 using keymaster.Managers.Services.Dtos;
 using keymaster.Managers.Services.Interfaces;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,6 +31,7 @@ public class ServicesController(
     IKeySyncManager keySyncManager,
     IMonitoringManager monitoringManager,
     IIncidentManager incidentManager,
+    INotificationManager notificationManager,
     WorkerSettings workerSettings,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
@@ -89,6 +93,73 @@ public class ServicesController(
 
         var entries = await incidentManager.GetServiceHistoryAsync(id, cancellationToken);
         return View(service!.ToHistoryServicesViewModel(entries, await CanManageAsync()));
+    }
+
+    /// <summary>
+    /// Mailregler for servicens nøgler: Arv (standarden), Overskriv eller Slået fra. Alle med adgang til servicen kan se dem.
+    /// Administrator og API-administrator kan ændre dem.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> MailRules(Guid id, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var rule = await notificationManager.GetRuleAsync(NotificationProfileScope.Service, id, cancellationToken);
+        if (rule is null)
+        {
+            return NotFound();
+        }
+
+        var canEdit = service!.Status != ServiceStatus.Archived && await CanManageKeysAsync();
+        return View(service.ToMailRulesServicesViewModel(rule.ToNotificationRuleFormViewModel(canEdit)));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.KeyManagement)]
+    public async Task<IActionResult> MailRules(Guid id, [Bind(Prefix = "Form")] NotificationRuleFormViewModel form, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        if (service!.Status == ServiceStatus.Archived)
+        {
+            return ArchivedRedirect(service);
+        }
+
+        var rule = await notificationManager.GetRuleAsync(NotificationProfileScope.Service, id, cancellationToken);
+        if (rule is null)
+        {
+            return NotFound();
+        }
+
+        if (ModelState.IsValid)
+        {
+            var result = await notificationManager.SaveRuleAsync(
+                NotificationProfileScope.Service, id, form.ToSaveNotificationRuleDto(), form.ConcurrencyStamp, cancellationToken);
+            switch (result.Result)
+            {
+                case NotificationRuleResult.Success:
+                    TempData.SetSuccess($"Mailreglerne for {ServicesViewModelMapper.Summary(service)} er gemt ({form.Mode.GetDisplayName()}).");
+                    return RedirectToAction(nameof(MailRules), new { id });
+                case NotificationRuleResult.NotFound:
+                    return NotFound();
+                case NotificationRuleResult.Invalid:
+                    ModelState.AddModelError($"Form.{result.Field}", result.Message ?? "Ugyldig værdi.");
+                    break;
+                default:
+                    ModelState.AddModelError(string.Empty, "Mailreglerne er ændret af en anden, siden du åbnede siden. Indlæs siden igen, og gentag ændringen.");
+                    break;
+            }
+        }
+
+        return View(service.ToMailRulesServicesViewModel(form.WithDisplay(rule, canEdit: true)));
     }
 
     /// <summary>
@@ -519,6 +590,9 @@ public class ServicesController(
 
     private async Task<bool> CanManageAsync() =>
         (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.AdminOnly)).Succeeded;
+
+    private async Task<bool> CanManageKeysAsync() =>
+        (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.KeyManagement)).Succeeded;
 
     private IActionResult ArchivedRedirect(ServiceDto service)
     {

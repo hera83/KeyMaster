@@ -12,5 +12,11 @@ public enum OutboxEventType
     IncidentEscalated,
 
     [Display(Name = "Hændelse løst")]
-    IncidentResolved
+    IncidentResolved,
+
+    [Display(Name = "Nøgle fornyet")]
+    KeyRenewed,
+
+    [Display(Name = "Nøgle tilbagekaldt")]
+    KeyRevoked
 }

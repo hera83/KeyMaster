@@ -37,14 +37,13 @@ public class MailManager(
     TimeProvider timeProvider,
     ILogger<MailManager> logger) : IMailManager
 {
-    public const string AppName = "KeyMaster";
+    public const string AppName = MailComposer.AppName;
     public const string Provider = "smtp";
     public const int MaxPasswordLength = 500;
-    public const int MaxDedupKeyLength = 160;
+    public const int MaxDedupKeyLength = MailComposer.MaxDedupKeyLength;
 
-    /// <summary>Mails til samme modtager med samme DedupKey sendes kun én gang. Modtageren indgår som hash, så nøglen har fast længde.</summary>
-    public static string RecipientDedupKey(string dedupKey, string recipient) =>
-        $"{dedupKey}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(recipient.Trim().ToLowerInvariant())))[..16]}";
+    /// <summary>Se <see cref="MailComposer.RecipientDedupKey"/>.</summary>
+    public static string RecipientDedupKey(string dedupKey, string recipient) => MailComposer.RecipientDedupKey(dedupKey, recipient);
 
     public async Task<SmtpSettingsDto> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
@@ -219,58 +218,9 @@ public class MailManager(
         return (preview, errors);
     }
 
-    public async Task<EnqueueMailResultDto> EnqueueAsync(EnqueueMailDto dto, CancellationToken cancellationToken = default)
-    {
-        if (dto.DedupKey is { Length: > MaxDedupKeyLength })
-        {
-            throw new ArgumentException($"DedupKey må højst være {MaxDedupKeyLength} tegn.", nameof(dto));
-        }
-
-        var template = await emailTemplateRepository.GetByTypeAsync(dto.Type, cancellationToken)
-            ?? throw new InvalidOperationException($"Skabelonen {dto.Type} findes ikke. Den seedes ved opstart.");
-
-        var values = new Dictionary<string, string?>(dto.Values, StringComparer.Ordinal)
-        {
-            ["appName"] = AppName,
-            ["link"] = dto.LinkPath is null ? null : mailSettings.Link(dto.LinkPath)
-        };
-        var rendered = EmailRenderer.Render(template.Subject, template.Body, values);
-
-        var (valid, invalid) = EmailListHelper.Parse(string.Join("\n", dto.Recipients));
-        var result = new EnqueueMailResultDto { Invalid = invalid };
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        foreach (var recipient in valid.Where(x => x.Length <= NotificationJobConfiguration.RecipientLength))
-        {
-            var (change, _) = await notificationJobRepository.EnqueueAsync(new CreateNotificationJobDto
-            {
-                Source = dto.Source,
-                TemplateType = template.Type,
-                TemplateVersion = template.Version,
-                Recipient = recipient,
-                Subject = rendered.Subject,
-                TextBody = rendered.TextBody,
-                HtmlBody = rendered.HtmlBody,
-                ServiceId = dto.ServiceId,
-                RelatedId = dto.RelatedId,
-                ExpiryRevision = dto.ExpiryRevision,
-                DedupKey = dto.DedupKey is null ? null : RecipientDedupKey(dto.DedupKey, recipient),
-                DueAt = dto.DueAt ?? now,
-                MaxAttempts = MailSettings.MaxAttempts
-            }, cancellationToken);
-
-            if (change == NotificationJobChangeResult.Duplicate)
-            {
-                result.Duplicates++;
-            }
-            else
-            {
-                result.Enqueued++;
-            }
-        }
-
-        result.Invalid.AddRange(valid.Where(x => x.Length > NotificationJobConfiguration.RecipientLength));
-        return result;
-    }
+    public Task<EnqueueMailResultDto> EnqueueAsync(EnqueueMailDto dto, CancellationToken cancellationToken = default) =>
+        MailComposer.EnqueueAsync(dto, emailTemplateRepository, notificationJobRepository, mailSettings,
+            timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
     public async Task<MailQueueListDto> SearchAsync(ServiceAccessDto access, SearchNotificationJobsDto search, CancellationToken cancellationToken = default)
     {
@@ -406,6 +356,10 @@ public class MailManager(
     public async Task<MailProcessResultDto> ProcessDueAsync(string owner, CancellationToken cancellationToken = default)
     {
         var result = new MailProcessResultDto();
+
+        // Påmindelser om nøgler, der er fornyet, deaktiveret eller fjernet siden, sendes ikke.
+        result.Superseded = await notificationJobRepository.CancelStaleKeyRemindersAsync(timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+
         var configuration = await smtpConfigurationRepository.GetAsync(cancellationToken);
         var connection = configuration is { IsConfigured: true } ? await CreateConnectionAsync(configuration, cancellationToken) : null;
         if (configuration is null || connection is null)

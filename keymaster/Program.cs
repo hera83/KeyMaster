@@ -78,10 +78,16 @@ using keymaster.Repositories.MaintenanceWindows;
 using keymaster.Repositories.MaintenanceWindows.Interfaces;
 using keymaster.Managers.Mail;
 using keymaster.Managers.Mail.Interfaces;
+using keymaster.Managers.Notifications;
+using keymaster.Managers.Notifications.Interfaces;
 using keymaster.Repositories.EmailTemplates;
 using keymaster.Repositories.EmailTemplates.Interfaces;
 using keymaster.Repositories.NotificationJobs;
 using keymaster.Repositories.NotificationJobs.Interfaces;
+using keymaster.Repositories.NotificationProfiles;
+using keymaster.Repositories.NotificationProfiles.Interfaces;
+using keymaster.Repositories.OutboxEvents;
+using keymaster.Repositories.OutboxEvents.Interfaces;
 using keymaster.Repositories.SmtpConfigurations;
 using keymaster.Repositories.SmtpConfigurations.Interfaces;
 using keymaster.Services.Smtp;
@@ -297,6 +303,8 @@ builder.Services.AddScoped<IMaintenanceWindowRepository, MaintenanceWindowReposi
 builder.Services.AddScoped<ISmtpConfigurationRepository, SmtpConfigurationRepository>();
 builder.Services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
 builder.Services.AddScoped<INotificationJobRepository, NotificationJobRepository>();
+builder.Services.AddScoped<INotificationProfileRepository, NotificationProfileRepository>();
+builder.Services.AddScoped<IOutboxEventRepository, OutboxEventRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -312,6 +320,7 @@ builder.Services.AddScoped<IHealthManager, HealthManager>();
 builder.Services.AddScoped<IIncidentManager, IncidentManager>();
 builder.Services.AddScoped<IAlarmManager, AlarmManager>();
 builder.Services.AddScoped<IMailManager, MailManager>();
+builder.Services.AddScoped<INotificationManager, NotificationManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
@@ -340,6 +349,8 @@ if (workerSettings.Enabled)
     builder.Services.AddHostedService<MonitorRetentionWorker>();
     builder.Services.AddHostedService<AlarmWorker>();
     builder.Services.AddHostedService<MailQueueWorker>();
+    builder.Services.AddHostedService<ExpirySchedulerWorker>();
+    builder.Services.AddHostedService<OutboxDispatcherWorker>();
 }
 
 var app = builder.Build();

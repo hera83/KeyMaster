@@ -140,7 +140,8 @@ public static class AlarmsViewModelMapper
                 TypeText = x.Type.GetDisplayName(),
                 OccurredAt = x.OccurredAt.AsUtc(),
                 StateText = x.ProcessedAt is null ? "I kø" : "Behandlet",
-                StateTone = x.ProcessedAt is null ? "amber" : "green"
+                StateTone = x.ProcessedAt is null ? "amber" : "green",
+                Note = x.ProcessedNote
             })],
             CanOperate = canOperate
         };

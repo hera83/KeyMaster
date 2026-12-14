@@ -13,4 +13,7 @@ public class MailProcessResultDto
 
     /// <summary>Mails, der ikke længere var claimet af instansen lige før afsendelsen (annulleret eller taget af en anden).</summary>
     public int Skipped { get; set; }
+
+    /// <summary>Påmindelser om udløb, der blev annulleret, fordi nøglen er ændret eller ikke længere kan få påmindelser.</summary>
+    public int Superseded { get; set; }
 }

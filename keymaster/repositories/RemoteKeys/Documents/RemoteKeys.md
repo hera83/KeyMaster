@@ -15,6 +15,7 @@
 | `GetByRemoteIdAsync(Guid serviceId, Guid remoteId)` | Nøglen med servicens id, eller `null`. |
 | `SearchAsync(SearchRemoteKeysDto search)` | Nøgler på tværs af services med service, miljø, forbruger og status (`KeyStatus`) til listerne. Filter på tekst (navn, preview, ansvarlig), service, forbruger og status. Kun services i `search.Access`, og arkiverede services er med. Status beregnes ud fra `search.Now`. `PageSize` højst `RemoteKeyRepository.MaxPageSize` (500). |
 | `UpsertAsync(Guid serviceId, RemoteKeySnapshotItemDto key, DateTime seenAt)` | Skriver én nøgle fra servicens eget svar (efter Create, Update, Rollover eller en hentning før en ændring). En fjernet nøgle bliver `Present` igen, og `ExpiryRevision` tælles op, når udløbet ændres. |
+| `GetNotificationTargetsAsync(SearchKeyNotificationTargetsDto search)` | Nøgler med udløb, revision, nøglens og forbrugerens e-mails og servicens navn, e-mail og synkronisering (`KeysStale`). `OnlyEligible` giver kun nøgler, der kan få påmindelser (til stede, aktive, med udløb, ikke tilbagekaldt og på en aktiv eller pauset service). Bruges af `NotificationManager`. |
 | `MarkRemovedAsync(Guid id, DateTime removedAt)` | Markerer én nøgle som fjernet (efter Delete, eller når servicen svarer 404). `false`, hvis den ikke findes. |
 
 ## Faldgruber

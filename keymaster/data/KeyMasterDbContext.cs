@@ -36,6 +36,7 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<EmailTemplate> EmailTemplates => Set<EmailTemplate>();
     public DbSet<NotificationJob> NotificationJobs => Set<NotificationJob>();
     public DbSet<NotificationAttempt> NotificationAttempts => Set<NotificationAttempt>();
+    public DbSet<NotificationProfile> NotificationProfiles => Set<NotificationProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

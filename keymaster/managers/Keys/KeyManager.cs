@@ -1,3 +1,4 @@
+using System.Text.Json;
 using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
@@ -11,6 +12,8 @@ using keymaster.Repositories.Consumers.Interfaces;
 using keymaster.Repositories.KeyMetadataEntries.Dtos;
 using keymaster.Repositories.KeyMetadataEntries.Interfaces;
 using keymaster.Repositories.Leases.Interfaces;
+using keymaster.Repositories.OutboxEvents.Dtos;
+using keymaster.Repositories.OutboxEvents.Interfaces;
 using keymaster.Repositories.RemoteKeys.Dtos;
 using keymaster.Repositories.RemoteKeys.Interfaces;
 using keymaster.Repositories.RemoteKeys.Mappers;
@@ -38,6 +41,7 @@ public class KeyManager(
     ILeaseRepository leaseRepository,
     ISecretRepository secretRepository,
     IKeyControllerService keyControllerService,
+    IOutboxEventRepository outboxEventRepository,
     IAuditTrail auditTrail,
     DisplayTimeZone displayTimeZone,
     TimeProvider timeProvider,
@@ -276,6 +280,8 @@ public class KeyManager(
             var updated = await remoteKeyRepository.UpsertAsync(context.Service.Id, ToSnapshotItem(result.Value!), Now(), cancellationToken);
             await auditTrail.RecordAsync(Record(context.Service, AuditActions.KeyRenewed, AuditResult.Success, key.RemoteId.ToString(), updated.Name,
                 changes ?? "Ingen ændringer"), cancellationToken);
+            await AddKeyEventAsync(OutboxEventType.KeyRenewed, context.Service, key.Id, updated.Name, updated.ExpiresAt, updated.ExpiryRevision,
+                $"key:{key.Id:N}:{OutboxEventType.KeyRenewed}:{updated.ExpiryRevision}", cancellationToken);
             return Result(KeyActionStatus.Succeeded,
                 $"Udløbet er fornyet til og med {displayTimeZone.ValidThrough(updated.ExpiresAt):dd.MM.yyyy} for både REST og MCP.",
                 key.Id, context.Service.Id, updated.Name, result.Outcome);
@@ -424,6 +430,8 @@ public class KeyManager(
             await remoteKeyRepository.MarkRemovedAsync(key.Id, now, cancellationToken);
             await keyMetadataEntryRepository.MarkRevokedAsync(context.Service.Id, key.Id, now, cancellationToken);
             var monitorRemoved = isSystemKey && await RemoveMonitorKeyAsync(context.Service.Id, cancellationToken);
+            await AddKeyEventAsync(OutboxEventType.KeyRevoked, context.Service, key.Id, key.Name, key.ExpiresAt, key.ExpiryRevision,
+                $"key:{key.Id:N}:{OutboxEventType.KeyRevoked}", cancellationToken);
 
             await auditTrail.RecordAsync(Record(context.Service, AuditActions.KeyRevoked, AuditResult.Success, key.RemoteId.ToString(), key.Name,
                 $"Slettet permanent på servicen. Preview: {key.KeyPreview}" +
@@ -434,6 +442,32 @@ public class KeyManager(
                 key.Id, context.Service.Id, key.Name, result.Outcome);
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Lægger en nøglehændelse i outboxen, så notifikationerne kan sende mails efter mailreglen. Payload har ingen
+    /// hemmeligheder. Samme DedupKey gemmes kun én gang.
+    /// </summary>
+    private Task<bool> AddKeyEventAsync(
+        OutboxEventType type, ServiceDto service, Guid keyId, string keyName, DateTime? expiresAt, int revision, string dedupKey,
+        CancellationToken cancellationToken) =>
+        outboxEventRepository.AddAsync(new CreateOutboxEventDto
+        {
+            Type = type,
+            ServiceId = service.Id,
+            RelatedId = keyId,
+            DedupKey = dedupKey,
+            OccurredAt = Now(),
+            Payload = JsonSerializer.Serialize(new
+            {
+                type = type.ToString(),
+                keyId,
+                keyName,
+                serviceId = service.Id,
+                serviceName = service.Name,
+                expiresAt,
+                revision
+            })
+        }, cancellationToken);
 
     public async Task<KeyActionResultDto> CreateMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default)
     {

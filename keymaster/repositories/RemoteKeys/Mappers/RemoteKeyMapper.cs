@@ -6,6 +6,15 @@ namespace keymaster.Repositories.RemoteKeys.Mappers;
 
 public static class RemoteKeyMapper
 {
+    /// <summary>
+    /// Nøgler, der kan få påmindelser om udløb: til stede på servicen, aktive, med udløb, ikke tilbagekaldt og på en aktiv
+    /// eller pauset service. Bruges både til at finde nøglerne og til at annullere påmindelser, der ikke længere passer.
+    /// </summary>
+    public static readonly Expression<Func<RemoteKey, bool>> CanGetRemindersExpression = x =>
+        x.State == RemoteKeyState.Present && x.IsActive && x.ExpiresAt != null &&
+        (x.Metadata == null || x.Metadata.RevokedAt == null) &&
+        (x.Service!.Status == ServiceStatus.Active || x.Service.Status == ServiceStatus.Paused);
+
     public static readonly Expression<Func<RemoteKey, RemoteKeyDto>> ToDtoExpression = x => new RemoteKeyDto
     {
         Id = x.Id,

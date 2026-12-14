@@ -37,6 +37,7 @@
             <input type="hidden" name="ExpectedVersion" value="@Model.ExpectedVersion" />
         </km-confirm>
     }
+    <a class="btn" asp-action="MailRules" asp-route-id="@Model.Id"><km-icon name="bell" />Mailregler</a>
     @if (Model.CanRevoke)
     {
         <a class="btn danger" asp-action="Revoke" asp-route-id="@Model.Id"><km-icon name="trash" />Tilbagekald</a>

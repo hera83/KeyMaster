@@ -1,0 +1,82 @@
+@model keymaster.ViewModels.NotificationRules.IndexNotificationRulesViewModel
+@using keymaster.Data.Models
+@{
+    ViewData["Title"] = "Notifikationer";
+}
+<km-page-header title="Notifikationer" description="Mails fra KeyMaster om hændelser og nøgler. Reglerne bestemmer, hvornår nøglernes ansvarlige får besked.">
+    @if (Model.IsAdmin)
+    {
+        <a class="btn" asp-controller="SmtpSettings" asp-action="TestMail"><km-icon name="mail" />Send testmail</a>
+    }
+</km-page-header>
+<partial name="~/views/Notifications/_Tabs.cshtml" />
+
+<div class="stack">
+    <form asp-action="Index" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_NotificationRuleFields" for="Form" />
+        @if (Model.IsAdmin)
+        {
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem regler</button>
+                <span class="muted tiny">Ændret <km-time value="@Model.UpdatedAt" format="full" fallback="aldrig" />.</span>
+            </div>
+        }
+        else
+        {
+            <p class="muted">Kun en administrator kan ændre reglerne.</p>
+        }
+    </form>
+
+    <km-card title="Services og nøgler med egen regel">
+        @if (Model.Overrides.Count == 0)
+        {
+            <km-state kind="empty" title="Alle services og nøgler bruger standarden">
+                En service eller nøgle får sin egen regel under Mailregler på servicens eller nøglens side.
+            </km-state>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Services og nøgler med egen mailregel</caption>
+                    <thead>
+                        <tr><th scope="col">Gælder for</th><th scope="col">Service</th><th scope="col">Nøgle</th><th scope="col">Tilstand</th><th scope="col">Regel</th><th scope="col">Ændret</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Overrides)
+                        {
+                            <tr>
+                                <td>@item.ScopeText</td>
+                                <td>
+                                    @if (item.Scope == NotificationProfileScope.Service)
+                                    {
+                                        <a asp-controller="Services" asp-action="MailRules" asp-route-id="@item.ServiceId">@item.ServiceName</a>
+                                    }
+                                    else
+                                    {
+                                        @item.ServiceName
+                                    }
+                                    <span class="muted tiny">@item.EnvironmentText</span>
+                                </td>
+                                <td>
+                                    @if (item.Scope == NotificationProfileScope.Key)
+                                    {
+                                        <a asp-controller="ApiKeys" asp-action="MailRules" asp-route-id="@item.KeyId">@item.KeyName</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">Alle nøgler</span>
+                                    }
+                                </td>
+                                <td><km-badge tone="@item.ModeTone">@item.ModeText</km-badge></td>
+                                <td class="small">@item.Summary</td>
+                                <td><km-time value="@item.UpdatedAt" format="datetime" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </km-card>
+</div>

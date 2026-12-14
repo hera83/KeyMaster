@@ -38,6 +38,22 @@ public interface INotificationJobRepository
     /// </summary>
     Task<NotificationJobChangeResult> RetryAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
 
+    /// <summary>De af dedupKeys, der allerede findes i køen (i alle tilstande).</summary>
+    Task<HashSet<string>> GetExistingDedupKeysAsync(IReadOnlyCollection<string> dedupKeys, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Annullerer påmindelser om udløb (Planlagt, Genforsøg og Sender med udløbet lease), hvis nøglens revision er ændret,
+    /// nøglen ikke længere kan få påmindelser, eller nøglen er udløbet (kun påmindelser før udløbet). Fejlkoden er
+    /// mail.superseded, og DedupKey fjernes. Returnerer antallet.
+    /// </summary>
+    Task<int> CancelStaleKeyRemindersAsync(DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Annullerer en nøgles påmindelser med samme revision fra tidligere trin, der ikke er sendt, når currentDedupKey er det
+    /// aktuelle trin. Fejlkoden er mail.superseded, og DedupKey beholdes. Returnerer antallet.
+    /// </summary>
+    Task<int> CancelEarlierKeyRemindersAsync(Guid keyId, int revision, string currentDedupKey, DateTime now, CancellationToken cancellationToken = default);
+
     /// <summary>Annullerer en mail, der venter (Planlagt, Genforsøg eller Opgivet). InvalidState ellers.</summary>
     Task<NotificationJobChangeResult> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
 }

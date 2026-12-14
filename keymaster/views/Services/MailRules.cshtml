@@ -1,0 +1,32 @@
+@model keymaster.ViewModels.Services.MailRulesServicesViewModel
+@{
+    ViewData["Title"] = $"Mailregler – {Model.Header.Name}";
+    var header = Model.Header;
+}
+<partial name="_Header" model="header" />
+<km-page-header title="@($"Mailregler · {header.Name}")" description="Hvornår ansvarlige får mail om servicens API-nøgler: påmindelser før udløb, ved udløb, fornyelse og tilbagekaldelse.">
+    <a class="btn" asp-action="Details" asp-route-id="@header.Id"><km-icon name="arrow-left" />Til servicen</a>
+</km-page-header>
+<partial name="_Tabs" model="header" />
+
+<div class="stack">
+    @if (Model.IsArchived)
+    {
+        <km-alert tone="warning" title="Servicen er arkiveret">Arkiverede services får ingen mails, og reglerne kan ikke ændres.</km-alert>
+    }
+    <form asp-action="MailRules" asp-route-id="@header.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_NotificationRuleFields" for="Form" />
+        @if (Model.Form.CanEdit)
+        {
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem</button>
+                <a class="btn" asp-action="Details" asp-route-id="@header.Id">Annullér</a>
+            </div>
+        }
+        else if (!Model.IsArchived)
+        {
+            <p class="muted">Kun en administrator eller API-administrator kan ændre mailreglerne.</p>
+        }
+    </form>
+</div>

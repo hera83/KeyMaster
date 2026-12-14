@@ -1,0 +1,134 @@
+@model keymaster.ViewModels.ApiKeys.MailRulesApiKeysViewModel
+@{
+    ViewData["Title"] = $"Mailregler – {Model.KeyName}";
+}
+<p class="crumbs"><a asp-action="Index">API-nøgler</a> / <a asp-action="Details" asp-route-id="@Model.Id">@Model.KeyName</a> / Mailregler</p>
+<km-page-header title="@($"Mailregler · {Model.KeyName}")" description="@($"{Model.ServiceText} · Udløb: {Model.ExpiryText}")">
+    <a class="btn" asp-action="Details" asp-route-id="@Model.Id"><km-icon name="arrow-left" />Til nøglen</a>
+</km-page-header>
+
+<div class="stack">
+    @if (Model.IsClosed)
+    {
+        <km-alert tone="warning" title="Nøglen får ingen mails">Nøglen er fjernet eller tilbagekaldt, så reglerne kan ikke ændres.</km-alert>
+    }
+    @if (Model.KeysStale)
+    {
+        <km-alert tone="warning" title="Synkroniseringen fejler">Udløbet er det sidst kendte fra servicen. Driftsteamet får også påmindelserne, indtil synkroniseringen lykkes igen.</km-alert>
+    }
+
+    <km-card title="Planlagte påmindelser">
+        <p class="muted small">Gældende regel: <strong>@Model.RuleText</strong>.</p>
+        @if (Model.NoRemindersReason is not null)
+        {
+            <km-state kind="empty" title="Ingen påmindelser" icon="bell">@Model.NoRemindersReason</km-state>
+        }
+        else if (Model.Steps.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen påmindelser" icon="bell">Reglen har ingen trin før eller ved udløb.</km-state>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Planlagte påmindelser</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Trin</th>
+                            <th scope="col">Sendes</th>
+                            <th scope="col">Tilstand</th>
+                            <th scope="col">Modtagere</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var step in Model.Steps)
+                        {
+                            <tr>
+                                <td class="strong">@step.Label</td>
+                                <td><km-time value="@step.DueAt" format="datetime" /></td>
+                                <td><km-badge tone="@step.StateTone">@step.StateText</km-badge></td>
+                                <td class="small">
+                                    @step.RecipientsText
+                                    @if (step.Escalated)
+                                    {
+                                        <div class="muted tiny">Eskaleret: serviceansvarlig og driftsteam får også mailen.</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted tiny">Kun det aktuelle trin lægges i kø. Ændres udløbet, eller deaktiveres nøglen, annulleres påmindelser, der ikke er sendt.</p>
+        }
+    </km-card>
+
+    <form asp-action="MailRules" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_NotificationRuleFields" for="Form" />
+        @if (Model.Form.CanEdit)
+        {
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem</button>
+                <a class="btn" asp-action="Details" asp-route-id="@Model.Id">Annullér</a>
+            </div>
+        }
+        else if (!Model.IsClosed)
+        {
+            <p class="muted">Kun en administrator eller API-administrator kan ændre mailreglerne.</p>
+        }
+    </form>
+
+    <km-card title="Mails om nøglen">
+        @if (Model.Mails.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen mails endnu" icon="mail">Der er ikke sendt eller planlagt mails om nøglen.</km-state>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Mails om nøglen</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Mail</th>
+                            <th scope="col">Modtager</th>
+                            <th scope="col">Tilstand</th>
+                            <th scope="col">Tid</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var mail in Model.Mails)
+                        {
+                            <tr>
+                                <td>
+                                    @if (Model.CanOpenMails)
+                                    {
+                                        <a class="strong" asp-controller="Notifications" asp-action="Details" asp-route-id="@mail.Id">@mail.Subject</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="strong">@mail.Subject</span>
+                                    }
+                                    <div class="muted small">@mail.TypeText</div>
+                                </td>
+                                <td class="mono small">@mail.Recipient</td>
+                                <td><km-badge tone="@mail.StateTone">@mail.StateText</km-badge></td>
+                                <td class="small">
+                                    @if (mail.SentAt is not null)
+                                    {
+                                        <span>Sendt <km-time value="@mail.SentAt" format="datetime" /></span>
+                                    }
+                                    else
+                                    {
+                                        <span>Planlagt <km-time value="@mail.DueAt" format="datetime" /></span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </km-card>
+</div>

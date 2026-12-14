@@ -59,6 +59,8 @@ public class EmailTemplateSeeder : ISeeder
             """
             API-nøglen {{keyName}} på {{service}} ({{environment}}) udløber {{expiryDate}}, om {{daysRemaining}} dage.
 
+            {{syncNote}}
+
             Forbruger: {{consumer}}
             Ansvarlig: {{owner}}
 
@@ -70,6 +72,8 @@ public class EmailTemplateSeeder : ISeeder
             "Nøglen {{keyName}} er udløbet",
             """
             API-nøglen {{keyName}} på {{service}} ({{environment}}) udløb {{expiryDate}} og virker ikke længere.
+
+            {{syncNote}}
 
             Forbruger: {{consumer}}
             Ansvarlig: {{owner}}
@@ -86,6 +90,30 @@ public class EmailTemplateSeeder : ISeeder
             Når du kan læse den, virker KeyMasters SMTP-forbindelse.
 
             Mailen er sendt af {{appName}}: {{link}}
+            """),
+        Template("0193b9b0-0000-7000-8000-000000000107", EmailTemplateType.KeyRenewed,
+            "Nøglen {{keyName}} er fornyet",
+            """
+            API-nøglen {{keyName}} på {{service}} ({{environment}}) er fornyet og udløber nu {{expiryDate}}.
+
+            Forbruger: {{consumer}}
+            Ansvarlig: {{owner}}
+
+            Se nøglen i KeyMaster: {{link}}
+
+            Mailen er sendt automatisk af {{appName}}.
+            """),
+        Template("0193b9b0-0000-7000-8000-000000000108", EmailTemplateType.KeyRevoked,
+            "Nøglen {{keyName}} er tilbagekaldt",
+            """
+            API-nøglen {{keyName}} på {{service}} ({{environment}}) er tilbagekaldt og virker ikke længere for REST og MCP.
+
+            Forbruger: {{consumer}}
+            Ansvarlig: {{owner}}
+
+            Se nøglen i KeyMaster: {{link}}
+
+            Mailen er sendt automatisk af {{appName}}.
             """)
     ];
 

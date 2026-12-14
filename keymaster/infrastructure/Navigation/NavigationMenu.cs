@@ -22,7 +22,7 @@ public static class NavigationMenu
         [
             new("Overvågning", "Monitoring", "Index", "activity", null, ["Monitoring"]),
             new("Alarmer", "Alarms", "Index", "alert", null, ["Alarms", "AlarmRules", "Maintenance"]),
-            new("Notifikationer", "Notifications", "Index", "bell", AuthorizationPolicies.Operations, ["Notifications", "EmailTemplates"])
+            new("Notifikationer", "NotificationRules", "Index", "bell", AuthorizationPolicies.Operations, ["NotificationRules", "Notifications", "EmailTemplates"])
         ]),
         new("System",
         [

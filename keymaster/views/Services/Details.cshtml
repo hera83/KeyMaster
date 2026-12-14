@@ -37,6 +37,7 @@
             <a class="btn" asp-action="Archive" asp-route-id="@header.Id"><km-icon name="inbox" />Arkivér</a>
         }
     }
+    <a class="btn" asp-action="MailRules" asp-route-id="@header.Id"><km-icon name="bell" />Mailregler</a>
 </km-page-header>
 
 <partial name="_Tabs" model="header" />
