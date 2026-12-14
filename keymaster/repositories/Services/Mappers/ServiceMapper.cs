@@ -24,6 +24,19 @@ public static class ServiceMapper
         ArchivedAt = x.ArchivedAt,
         ArchivedReason = x.ArchivedReason,
         ConcurrencyStamp = x.ConcurrencyStamp,
+        ContractVersion = x.ContractVersion,
+        KeysSyncedAt = x.KeysSyncedAt,
+        KeysSyncAttemptedAt = x.KeysSyncAttemptedAt,
+        KeysStale = x.KeysStale,
+        KeyControllerTest = x.KeyControllerTestedAt == null ? null : new KeyControllerTestDto
+        {
+            TestedAt = x.KeyControllerTestedAt.Value,
+            Outcome = x.KeyControllerTestOutcome ?? string.Empty,
+            Message = x.KeyControllerTestMessage,
+            StatusCode = x.KeyControllerTestStatusCode,
+            DurationMs = x.KeyControllerTestDurationMs,
+            KeyCount = x.KeyControllerTestKeyCount
+        },
         CreatedAt = x.CreatedAt,
         UpdatedAt = x.UpdatedAt,
         Endpoints = x.Endpoints.OrderBy(e => e.Kind).Select(e => new ServiceEndpointDto

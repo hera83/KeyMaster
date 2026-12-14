@@ -3,6 +3,9 @@ using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Outbound;
+using keymaster.Infrastructure.Workers;
+using keymaster.Managers.KeySync.Dtos;
+using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Services.Dtos;
 using keymaster.Managers.Services.Interfaces;
 using keymaster.Repositories.Services.Dtos;
@@ -14,16 +17,20 @@ namespace keymaster.Controllers;
 
 /// <summary>
 /// Service-registret. Listen og servicens side kræver adgang til servicen (Administrator, servicens miljø eller servicen selv).
-/// Registrering, rettelse, nøgler, arkivering, gendannelse og pause kræver Administrator og en genbekræftelse inden for 15 minutter.
+/// Registrering, rettelse, nøgler, test af Master Key, arkivering, gendannelse og pause kræver Administrator og en genbekræftelse
+/// inden for 15 minutter. Synkronisér nu kræver Administrator eller API-administrator.
 /// Alle ændringer skrives i revisionsloggen. Nøglernes værdier vises aldrig.
 /// </summary>
 public class ServicesController(
     IServiceManager serviceManager,
+    IKeySyncManager keySyncManager,
+    WorkerSettings workerSettings,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
     IAuditTrail auditTrail) : Controller
 {
     public const int PageSize = 50;
+    public const int RecentSyncRuns = 10;
 
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -42,6 +49,98 @@ public class ServicesController(
     {
         var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
         return denied ?? View(service!.ToDetailsServicesViewModel(await CanManageAsync()));
+    }
+
+    /// <summary>Fanen KeyController: forbindelse, Master Key, seneste test og synkronisering.</summary>
+    [HttpGet]
+    public async Task<IActionResult> KeyController(Guid id, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var overview = await keySyncManager.GetOverviewAsync(id, RecentSyncRuns, cancellationToken);
+        var canManageKeys = (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.KeyManagement)).Succeeded;
+        return View(service!.ToKeyControllerServicesViewModel(overview, await CanManageAsync(), canManageKeys, workerSettings.SyncInterval));
+    }
+
+    /// <summary>
+    /// Tester Master Key mod KeyController (GetAll, kun læsning). En Kladde bliver Aktiv og synkroniseres, når testen lykkes.
+    /// Nøglen hentes i secret store på serveren og vises aldrig.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [RequireRecentAuthentication(ReturnAction = nameof(KeyController), KeepId = true)]
+    public async Task<IActionResult> TestMasterKey(Guid id, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var result = await keySyncManager.TestMasterKeyAsync(id, cancellationToken);
+        var summary = ServicesViewModelMapper.Summary(service!);
+        switch (result.Status)
+        {
+            case MasterKeyTestStatus.NotFound:
+                return NotFound();
+            case MasterKeyTestStatus.InvalidStatus:
+                return ArchivedRedirect(service!);
+            case MasterKeyTestStatus.NotConfigured:
+                TempData.SetError($"Master Key for {summary} kan ikke testes. {result.Message}");
+                break;
+            case MasterKeyTestStatus.Failed:
+                TempData.SetError($"Testen af Master Key for {summary} fejlede: {result.Outcome!.Value.GetDisplayName()}. {result.Message}");
+                break;
+            default:
+                var text = $"Master Key for {summary} er godkendt af KeyController. Servicen har {result.KeyCount} nøgler.";
+                if (result.Activated)
+                {
+                    text += " Servicen er nu aktiv.";
+                    text += result.Sync?.Status == KeySyncStatus.Succeeded
+                        ? $" Nøglerne er synkroniseret: {ServicesViewModelMapper.KeySyncText(result.Sync)}"
+                        : $" Den første synkronisering lykkedes ikke: {result.Sync?.Message}";
+                }
+
+                TempData.SetSuccess(text);
+                break;
+        }
+
+        return RedirectToAction(nameof(KeyController), new { id });
+    }
+
+    /// <summary>Synkroniserer servicens nøgler nu. Kun et komplet svar skrives, og en fejl sletter intet.</summary>
+    [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.KeyManagement)]
+    public async Task<IActionResult> Sync(Guid id, CancellationToken cancellationToken)
+    {
+        var (service, denied) = await GetAuthorizedAsync(id, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var result = await keySyncManager.SyncAsync(id, SyncTrigger.Manual, cancellationToken);
+        var summary = ServicesViewModelMapper.Summary(service!);
+        switch (result.Status)
+        {
+            case KeySyncStatus.NotFound:
+                return NotFound();
+            case KeySyncStatus.Succeeded:
+                TempData.SetSuccess($"Nøglerne for {summary} er synkroniseret: {ServicesViewModelMapper.KeySyncText(result)}");
+                break;
+            case KeySyncStatus.Failed:
+                TempData.SetError($"Synkroniseringen af {summary} fejlede: {result.Outcome!.Value.GetDisplayName()}. {result.Message} Kopien af nøglerne er bevaret og markeret forældet.");
+                break;
+            default:
+                TempData.SetError($"{summary} blev ikke synkroniseret. {result.Message}");
+                break;
+        }
+
+        return RedirectToAction(nameof(KeyController), new { id });
     }
 
     [HttpGet]
@@ -73,8 +172,8 @@ public class ServicesController(
         }
 
         await auditTrail.RecordAsync(service!.ToRegisteredAuditRecord(), cancellationToken);
-        TempData.SetSuccess($"Servicen {ServicesViewModelMapper.Summary(service)} er registreret som kladde. Master Key er gemt krypteret.");
-        return RedirectToAction(nameof(Details), new { id = service.Id });
+        TempData.SetSuccess($"Servicen {ServicesViewModelMapper.Summary(service!)} er registreret som kladde. Master Key er gemt krypteret.");
+        return RedirectToAction(nameof(Details), new { id = service!.Id });
     }
 
     [HttpGet]
@@ -180,7 +279,7 @@ public class ServicesController(
         }
 
         await auditTrail.RecordAsync(service!.ToMasterKeyReplacedAuditRecord(), cancellationToken);
-        TempData.SetSuccess($"Master Key for {ServicesViewModelMapper.Summary(service)} er skiftet. Den gamle værdi er overskrevet.");
+        TempData.SetSuccess($"Master Key for {ServicesViewModelMapper.Summary(service!)} er skiftet. Den gamle værdi er overskrevet.");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -225,7 +324,7 @@ public class ServicesController(
 
         var change = result == ServiceKeyResult.Added ? "tilføjet" : "ny værdi gemt i secret store";
         await auditTrail.RecordAsync(service!.ToMonitorKeyChangedAuditRecord(change), cancellationToken);
-        TempData.SetSuccess($"Overvågningsnøglen for {ServicesViewModelMapper.Summary(service)} er gemt.");
+        TempData.SetSuccess($"Overvågningsnøglen for {ServicesViewModelMapper.Summary(service!)} er gemt.");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -253,7 +352,7 @@ public class ServicesController(
         }
 
         await auditTrail.RecordAsync(service!.ToMonitorKeyChangedAuditRecord("fjernet"), cancellationToken);
-        TempData.SetSuccess($"Overvågningsnøglen for {ServicesViewModelMapper.Summary(service)} er fjernet og slettet.");
+        TempData.SetSuccess($"Overvågningsnøglen for {ServicesViewModelMapper.Summary(service!)} er fjernet og slettet.");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -298,7 +397,7 @@ public class ServicesController(
         }
 
         await auditTrail.RecordAsync(archived!.ToArchivedAuditRecord(model.Reason.Trim()), cancellationToken);
-        TempData.SetSuccess($"Servicen {ServicesViewModelMapper.Summary(archived)} er arkiveret. Nøgler og historik er bevaret, og den kan gendannes.");
+        TempData.SetSuccess($"Servicen {ServicesViewModelMapper.Summary(archived!)} er arkiveret. Nøgler og historik er bevaret, og den kan gendannes.");
         return RedirectToAction(nameof(Details), new { id });
     }
 

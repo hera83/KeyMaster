@@ -10,6 +10,9 @@ using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
+using keymaster.Infrastructure.Workers;
+using keymaster.Managers.KeySync;
+using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Services;
 using keymaster.Managers.Services.Interfaces;
 using keymaster.Managers.TwoFactor;
@@ -20,17 +23,25 @@ using keymaster.Repositories.AuditEntries;
 using keymaster.Repositories.AuditEntries.Interfaces;
 using keymaster.Repositories.Health;
 using keymaster.Repositories.Health.Interfaces;
+using keymaster.Repositories.Leases;
+using keymaster.Repositories.Leases.Interfaces;
 using keymaster.Repositories.Logs;
 using keymaster.Repositories.Logs.Interfaces;
+using keymaster.Repositories.RemoteKeys;
+using keymaster.Repositories.RemoteKeys.Interfaces;
 using keymaster.Repositories.Secrets;
 using keymaster.Repositories.Secrets.Interfaces;
 using keymaster.Repositories.Services;
 using keymaster.Repositories.Services.Interfaces;
+using keymaster.Repositories.SyncRuns;
+using keymaster.Repositories.SyncRuns.Interfaces;
 using keymaster.Repositories.UserServiceScopes;
 using keymaster.Repositories.UserServiceScopes.Interfaces;
 using keymaster.Repositories.Users;
 using keymaster.Repositories.Users.Dtos;
 using keymaster.Repositories.Users.Interfaces;
+using keymaster.Services.KeyController;
+using keymaster.Services.KeyController.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -223,6 +234,9 @@ builder.Services.AddScoped<ISecretRepository, SecretRepository>();
 builder.Services.AddScoped<IAllowedDestinationRepository, AllowedDestinationRepository>();
 builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
 builder.Services.AddScoped<IUserServiceScopeRepository, UserServiceScopeRepository>();
+builder.Services.AddScoped<IRemoteKeyRepository, RemoteKeyRepository>();
+builder.Services.AddScoped<ISyncRunRepository, SyncRunRepository>();
+builder.Services.AddScoped<ILeaseRepository, LeaseRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -230,11 +244,23 @@ builder.Services.AddScoped<IAuditTrail, AuditTrail>();
 // Managers
 builder.Services.AddScoped<ITwoFactorManager, TwoFactorManager>();
 builder.Services.AddScoped<IServiceManager, ServiceManager>();
+builder.Services.AddScoped<IKeySyncManager, KeySyncManager>();
 
 // Eksterne services
+// KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
+// forbindelsen pr. kald fra KeySyncManager, så den har ingen egen konfiguration.
+builder.Services.AddScoped<IKeyControllerService, KeyControllerService>();
 
 // Workers
+// LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra
+// (testene og en ren web-instans, når en anden instans kører baggrundsjobbene).
+var workerSettings = WorkerSettings.From(builder.Configuration);
+builder.Services.AddSingleton(workerSettings);
 builder.Services.AddHostedService<LogCleanupWorker>();
+if (workerSettings.Enabled)
+{
+    builder.Services.AddHostedService<KeySyncWorker>();
+}
 
 var app = builder.Build();
 

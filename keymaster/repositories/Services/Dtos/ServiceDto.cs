@@ -21,6 +21,13 @@ public class ServiceDto
     public DateTime? ArchivedAt { get; set; }
     public string? ArchivedReason { get; set; }
     public Guid ConcurrencyStamp { get; set; }
+    public string ContractVersion { get; set; } = string.Empty;
+    public DateTime? KeysSyncedAt { get; set; }
+    public DateTime? KeysSyncAttemptedAt { get; set; }
+    public bool KeysStale { get; set; }
+
+    /// <summary>Seneste test af Master Key, eller null, hvis den aldrig er testet.</summary>
+    public KeyControllerTestDto? KeyControllerTest { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<ServiceEndpointDto> Endpoints { get; set; } = [];

@@ -1,4 +1,8 @@
 @model keymaster.ViewModels.Services.ServiceHeaderViewModel
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+}
 <km-tabs label="Servicens faner">
-    <a class="tab" asp-action="Details" asp-route-id="@Model.Id" km-active="@(ViewContext.RouteData.Values["action"]?.ToString() == "Details")">Overblik</a>
+    <a class="tab" asp-action="Details" asp-route-id="@Model.Id" km-active="@(action == "Details")">Overblik</a>
+    <a class="tab" asp-action="KeyController" asp-route-id="@Model.Id" km-active="@(action == "KeyController")">KeyController</a>
 </km-tabs>

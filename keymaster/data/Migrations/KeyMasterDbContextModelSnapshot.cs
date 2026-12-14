@@ -136,6 +136,114 @@ namespace keymaster.data.Migrations
                     b.ToTable("AuditEntries");
                 });
 
+            modelBuilder.Entity("keymaster.Data.Models.Lease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Owner")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Leases");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.RemoteKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExpiryRevision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KeyPreview")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RemoteCreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RemoteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RemoteUpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RolledOverAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "RemoteId")
+                        .IsUnique();
+
+                    b.HasIndex("ServiceId", "State");
+
+                    b.ToTable("RemoteKeys");
+                });
+
             modelBuilder.Entity("keymaster.Data.Models.Secret", b =>
                 {
                     b.Property<Guid>("Id")
@@ -196,6 +304,13 @@ namespace keymaster.data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ContractVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("standard-v1");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -212,6 +327,35 @@ namespace keymaster.data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<long?>("KeyControllerTestDurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("KeyControllerTestKeyCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KeyControllerTestMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyControllerTestOutcome")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("KeyControllerTestStatusCode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("KeyControllerTestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("KeysStale")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("KeysSyncAttemptedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("KeysSyncedAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -255,6 +399,8 @@ namespace keymaster.data.Migrations
                     b.HasIndex("Name", "Environment")
                         .IsUnique()
                         .HasFilter("\"Status\" <> 'Archived'");
+
+                    b.HasIndex("Status", "KeysSyncAttemptedAt");
 
                     b.ToTable("Services");
                 });
@@ -346,6 +492,71 @@ namespace keymaster.data.Migrations
                         .IsUnique();
 
                     b.ToTable("ServiceEndpoints");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.SyncRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AddedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("DurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("KeyCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RemovedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UpdatedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "StartedAt");
+
+                    b.ToTable("SyncRuns");
                 });
 
             modelBuilder.Entity("keymaster.Data.Models.User", b =>
@@ -481,6 +692,17 @@ namespace keymaster.data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("keymaster.Data.Models.RemoteKey", b =>
+                {
+                    b.HasOne("keymaster.Data.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Service");
+                });
+
             modelBuilder.Entity("keymaster.Data.Models.ServiceCredential", b =>
                 {
                     b.HasOne("keymaster.Data.Models.Service", "Service")
@@ -496,6 +718,17 @@ namespace keymaster.data.Migrations
                 {
                     b.HasOne("keymaster.Data.Models.Service", "Service")
                         .WithMany("Endpoints")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("keymaster.Data.Models.SyncRun", b =>
+                {
+                    b.HasOne("keymaster.Data.Models.Service", "Service")
+                        .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

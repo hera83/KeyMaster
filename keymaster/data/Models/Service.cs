@@ -26,6 +26,31 @@ public class Service : EntityBase
     public DateTime? ArchivedAt { get; set; }
     public string? ArchivedReason { get; set; }
 
+    /// <summary>KeyController-kontraktens version (fx standard-v1). Bestemmer, hvad KeyMaster kan gøre med servicens nøgler.</summary>
+    public string ContractVersion { get; set; } = "standard-v1";
+
+    /// <summary>Seneste vellykkede synkronisering af nøglerne (step 08).</summary>
+    public DateTime? KeysSyncedAt { get; set; }
+
+    /// <summary>Seneste forsøg på synkronisering, uanset udfald. Bruges til at finde services, der skal synkroniseres.</summary>
+    public DateTime? KeysSyncAttemptedAt { get; set; }
+
+    /// <summary>Seneste synkronisering fejlede, så kopien af nøglerne kan være forældet. Intet er slettet.</summary>
+    public bool KeysStale { get; set; }
+
+    /// <summary>Seneste test af Master Key mod KeyController.</summary>
+    public DateTime? KeyControllerTestedAt { get; set; }
+
+    /// <summary>Udfaldet af seneste test (navnet på KeyControllerOutcome).</summary>
+    public string? KeyControllerTestOutcome { get; set; }
+
+    /// <summary>Beskeden fra seneste test, redigeret.</summary>
+    public string? KeyControllerTestMessage { get; set; }
+
+    public int? KeyControllerTestStatusCode { get; set; }
+    public long? KeyControllerTestDurationMs { get; set; }
+    public int? KeyControllerTestKeyCount { get; set; }
+
     /// <summary>Skiftes ved hver ændring af servicen. Formularen sender den med, så to samtidige rettelser ikke overskriver hinanden.</summary>
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 

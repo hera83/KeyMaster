@@ -1,7 +1,10 @@
 using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
+using keymaster.Managers.KeySync.Dtos;
 using keymaster.Repositories.Services.Dtos;
+using keymaster.Repositories.SyncRuns.Dtos;
+using keymaster.Services.KeyController;
 
 namespace keymaster.ViewModels.Services;
 
@@ -84,7 +87,7 @@ public static class ServicesViewModelMapper
         ArchivedReason = dto.ArchivedReason,
         Interfaces =
         [
-            Interface(dto, ServiceEndpointKind.KeyController, "key", "Nøgleadministration. Forbindelsen testes, når Master Key bruges første gang."),
+            Interface(dto, ServiceEndpointKind.KeyController, "key", "Nøgleadministration med Master Key. Test og synkronisering står på fanen KeyController."),
             Interface(dto, ServiceEndpointKind.Rest, "server", "Health-endpointet, som overvågningen kalder."),
             Interface(dto, ServiceEndpointKind.Mcp, "code", "MCP-serveren. Valgfri og deler nøgleadministrationen med REST.")
         ],
@@ -250,16 +253,185 @@ public static class ServicesViewModelMapper
     private static ServiceInterfaceViewModel Interface(ServiceDto dto, ServiceEndpointKind kind, string icon, string help)
     {
         var url = dto.UrlFor(kind);
+        var (statusText, statusTone, _) = url is null
+            ? ("Ikke konfigureret", "gray", string.Empty)
+            : kind == ServiceEndpointKind.KeyController ? KeyControllerStatus(dto) : ("Ukendt", "gray", string.Empty);
         return new ServiceInterfaceViewModel
         {
             Name = kind.GetDisplayName(),
             Icon = icon,
             Url = url,
-            StatusText = url is null ? "Ikke konfigureret" : "Ukendt",
-            StatusTone = "gray",
+            StatusText = statusText,
+            StatusTone = statusTone,
             Help = url is null ? "Grænsefladen er ikke sat op for servicen." : help
         };
     }
+
+    /// <summary>KeyControllerens status ud fra seneste test og synkronisering.</summary>
+    public static (string Text, string Tone, string Description) KeyControllerStatus(ServiceDto dto)
+    {
+        var test = dto.KeyControllerTest;
+        var testFailed = test is not null && test.Outcome != nameof(KeyControllerOutcome.Success);
+        if (testFailed && (dto.KeysSyncedAt is null || test!.TestedAt >= dto.KeysSyncedAt))
+        {
+            return ("Fejl", "red", "Seneste test af Master Key fejlede. Se resultatet nedenfor.");
+        }
+        if (dto.KeysStale)
+        {
+            return ("Forældet", "amber", "Seneste synkronisering fejlede. Kopien af nøglerne er bevaret, men kan være forældet.");
+        }
+        if (dto.KeysSyncedAt is not null)
+        {
+            return ("Synkroniseret", "green", "Master Key virker, og nøglerne er synkroniseret.");
+        }
+        if (test is not null)
+        {
+            return ("Master Key godkendt", "green", "Master Key er godkendt. Nøglerne synkroniseres, når servicen er aktiv.");
+        }
+
+        return ("Ikke testet", "gray", "Master Key er ikke testet mod KeyController endnu.");
+    }
+
+    public static KeyControllerServicesViewModel ToKeyControllerServicesViewModel(
+        this ServiceDto dto, KeyControllerOverviewDto overview, bool isAdministrator, bool canManageKeys, TimeSpan syncInterval)
+    {
+        var contract = KeyControllerContract.Find(dto.ContractVersion);
+        var master = dto.CredentialFor(ServiceCredentialPurpose.Master);
+        var masterChangedAt = master?.RotatedAt ?? master?.CreatedAt;
+        var (statusText, statusTone, statusDescription) = KeyControllerStatus(dto);
+        var archived = dto.Status == ServiceStatus.Archived;
+
+        return new KeyControllerServicesViewModel
+        {
+            Header = dto.ToServiceHeaderViewModel(),
+            Url = dto.UrlFor(ServiceEndpointKind.KeyController),
+            ContractText = contract?.DisplayName ?? $"Ukendt ({dto.ContractVersion})",
+            Capabilities = [.. Enum.GetValues<KeyControllerCapability>().Select(x => new CapabilityViewModel
+            {
+                Name = x.GetDisplayName(),
+                Supported = contract?.Supports(x) == true
+            })],
+            StatusText = statusText,
+            StatusTone = statusTone,
+            StatusDescription = statusDescription,
+            MasterKeyChangedAt = masterChangedAt,
+            MasterKeyValidatedAt = master?.LastValidatedAt,
+            Test = dto.KeyControllerTest is { } test ? ToConnectionTestViewModel(test, contract) : null,
+            TestIsOutdated = dto.KeyControllerTest is { } last && master?.RotatedAt > last.TestedAt,
+            KeysSyncedAt = dto.KeysSyncedAt,
+            KeysSyncAttemptedAt = dto.KeysSyncAttemptedAt,
+            IsStale = dto.KeysStale,
+            KeyCount = overview.Keys.Present,
+            ActiveKeyCount = overview.Keys.Active,
+            RemovedKeyCount = overview.Keys.Removed,
+            IntervalText = IntervalText(syncInterval),
+            RecentRuns = [.. overview.RecentRuns.Select(ToSyncRunViewModel)],
+            CanTest = isAdministrator && !archived,
+            CanSync = canManageKeys && dto.Status == ServiceStatus.Active,
+            SyncUnavailableReason = !canManageKeys || dto.Status == ServiceStatus.Active ? null : dto.Status switch
+            {
+                ServiceStatus.Draft => "Servicen er en kladde. Den synkroniseres, når Master Key er testet.",
+                ServiceStatus.Paused => "Servicen er pauset og synkroniseres ikke.",
+                _ => "Servicen er arkiveret og synkroniseres ikke."
+            },
+            CanChangeMasterKey = isAdministrator && !archived
+        };
+    }
+
+    private static ConnectionTestViewModel ToConnectionTestViewModel(KeyControllerTestDto test, KeyControllerContract? contract)
+    {
+        var outcome = Enum.TryParse<KeyControllerOutcome>(test.Outcome, out var parsed) ? parsed : (KeyControllerOutcome?)null;
+        var reached = test.StatusCode is not null;
+        var accepted = outcome is KeyControllerOutcome.Success || (outcome is KeyControllerOutcome.InvalidResponse && test.StatusCode is >= 200 and < 300);
+
+        ConnectionCheckViewModel connection = reached
+            ? new() { Name = "KeyController-forbindelse", ResultText = "OK", Tone = "green", Detail = $"Svarede {test.StatusCode} på {test.DurationMs} ms." }
+            : new()
+            {
+                Name = "KeyController-forbindelse",
+                ResultText = outcome == KeyControllerOutcome.Blocked ? "Blokeret" : "Fejl",
+                Tone = "red",
+                Detail = outcome?.GetDisplayName()
+            };
+
+        ConnectionCheckViewModel masterKey = new() { Name = "Master Key" };
+        (masterKey.ResultText, masterKey.Tone, masterKey.Detail) = outcome switch
+        {
+            _ when accepted => ("Accepteret", "green", "KeyController godkendte nøglen."),
+            KeyControllerOutcome.Unauthorized => ("Afvist", "red", "KeyController svarede 401."),
+            KeyControllerOutcome.Forbidden => ("Ingen adgang", "red", "KeyController svarede 403."),
+            _ when reached => ("Ukendt", "amber", outcome?.GetDisplayName()),
+            _ => ("Ikke testet", "gray", "Servicen kunne ikke nås.")
+        };
+
+        ConnectionCheckViewModel keyList = new() { Name = "Nøgleliste" };
+        (keyList.ResultText, keyList.Tone, keyList.Detail) = outcome switch
+        {
+            KeyControllerOutcome.Success => ($"{test.KeyCount} nøgler læst", "green", "Hele listen blev læst (GetAll)."),
+            KeyControllerOutcome.InvalidResponse => ("Ugyldigt svar", "red", "Listen kunne ikke læses helt."),
+            _ => ("Ikke læst", "gray", null)
+        };
+
+        var permissionsSupported = contract?.Supports(KeyControllerCapability.Permissions) == true;
+        ConnectionCheckViewModel permissions = new()
+        {
+            Name = "Rettigheder",
+            ResultText = permissionsSupported ? "Understøttet" : "Ikke understøttet",
+            Tone = "gray",
+            Detail = permissionsSupported ? null : $"{contract?.DisplayName ?? "Kontrakten"} har ingen rettigheder pr. nøgle. Master Key kan alt."
+        };
+
+        return new ConnectionTestViewModel
+        {
+            TestedAt = test.TestedAt,
+            OutcomeText = outcome?.GetDisplayName() ?? test.Outcome,
+            OutcomeTone = outcome switch
+            {
+                KeyControllerOutcome.Success => "green",
+                KeyControllerOutcome.UnknownOutcome => "amber",
+                _ => "red"
+            },
+            Message = test.Message,
+            DurationMs = test.DurationMs,
+            Checks = [connection, masterKey, keyList, permissions]
+        };
+    }
+
+    private static SyncRunViewModel ToSyncRunViewModel(SyncRunDto run)
+    {
+        var outcome = Enum.TryParse<KeyControllerOutcome>(run.ErrorCode, out var parsed) ? parsed.GetDisplayName() : run.ErrorCode;
+        return new SyncRunViewModel
+        {
+            StartedAt = run.StartedAt,
+            TriggerText = run.Trigger.GetDisplayName(),
+            OutcomeText = run.Outcome.GetDisplayName(),
+            OutcomeTone = run.Outcome switch
+            {
+                SyncRunOutcome.Succeeded => "green",
+                SyncRunOutcome.Failed => "red",
+                _ => "blue"
+            },
+            ResultText = run.Outcome == SyncRunOutcome.Succeeded
+                ? $"{run.KeyCount} nøgler · {run.AddedCount} nye · {run.UpdatedCount} ændrede · {run.RemovedCount} fjernede"
+                : null,
+            ErrorText = run.Outcome == SyncRunOutcome.Failed ? $"{outcome}: {run.ErrorMessage}" : null,
+            DurationMs = run.DurationMs,
+            CorrelationId = run.CorrelationId
+        };
+    }
+
+    /// <summary>Intervallet med ord, fx "hver time", "hver 2. time" eller "hvert 15. minut".</summary>
+    public static string IntervalText(TimeSpan interval) => interval.TotalSeconds switch
+    {
+        3600 => "hver time",
+        var s when s % 3600 == 0 => $"hver {s / 3600:0}. time",
+        60 => "hvert minut",
+        var s when s % 60 == 0 => $"hvert {s / 60:0}. minut",
+        var s => $"hvert {s:0}. sekund"
+    };
+
+    public static string KeySyncText(KeySyncResultDto result) =>
+        $"{result.KeyCount} nøgler ({result.Added} nye, {result.Updated} ændrede, {result.Removed} fjernede).";
 
     private static AuditRecord Record(ServiceDto dto, string action, string? changes = null, string? reason = null) => new()
     {

@@ -40,4 +40,22 @@ public interface IServiceRepository
 
     /// <summary>Sætter tidspunktet for skift af værdien og nulstiller "sidst valideret". False, hvis nøglen ikke findes.</summary>
     Task<bool> MarkCredentialRotatedAsync(Guid serviceId, ServiceCredentialPurpose purpose, CancellationToken cancellationToken = default);
+
+    /// <summary>Gemmer seneste test af Master Key. Ændrer ikke servicens concurrency-stempel. False, hvis servicen ikke findes.</summary>
+    Task<bool> RecordKeyControllerTestAsync(Guid id, KeyControllerTestDto test, CancellationToken cancellationToken = default);
+
+    /// <summary>Gør en Kladde aktiv (Master Key er testet). False, hvis servicen ikke findes eller ikke er en Kladde.</summary>
+    Task<bool> ActivateAsync(Guid id, DateTime activatedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gemmer udfaldet af en synkronisering: tidspunktet for forsøget og, ved succes, for synkroniseringen.
+    /// En fejl markerer kopien som forældet. Ændrer ikke servicens concurrency-stempel.
+    /// </summary>
+    Task<bool> RecordKeySyncAsync(Guid id, DateTime attemptedAt, bool succeeded, CancellationToken cancellationToken = default);
+
+    /// <summary>Sætter "sidst valideret" på nøglen efter en vellykket brug mod servicen.</summary>
+    Task<bool> MarkCredentialValidatedAsync(Guid serviceId, ServiceCredentialPurpose purpose, DateTime validatedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>Aktive services, der aldrig er forsøgt synkroniseret eller sidst før attemptedBefore. Ældste først.</summary>
+    Task<List<Guid>> GetDueForKeySyncAsync(DateTime attemptedBefore, int limit, CancellationToken cancellationToken = default);
 }

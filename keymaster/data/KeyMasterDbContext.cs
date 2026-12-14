@@ -14,6 +14,9 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<ServiceEndpoint> ServiceEndpoints => Set<ServiceEndpoint>();
     public DbSet<ServiceCredential> ServiceCredentials => Set<ServiceCredential>();
     public DbSet<UserServiceScope> UserServiceScopes => Set<UserServiceScope>();
+    public DbSet<RemoteKey> RemoteKeys => Set<RemoteKey>();
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+    public DbSet<Lease> Leases => Set<Lease>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

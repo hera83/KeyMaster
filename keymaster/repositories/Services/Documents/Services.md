@@ -20,10 +20,16 @@
 | `AddCredentialAsync(Guid serviceId, purpose, Guid secretId)` | Tilføjer en nøglerække. `false`, hvis servicen ikke findes eller allerede har en nøgle med formålet. |
 | `RemoveCredentialAsync(Guid serviceId, purpose)` | Fjerner nøglerækken og returnerer dens `SecretId`, så kalderen kan slette hemmeligheden. `null`, hvis der ingen er. |
 | `MarkCredentialRotatedAsync(Guid serviceId, purpose)` | Sætter `RotatedAt` og nulstiller `LastValidatedAt`, når værdien er skiftet. |
+| `MarkCredentialValidatedAsync(Guid serviceId, purpose, DateTime validatedAt)` | Sætter `LastValidatedAt`, når servicen har godkendt nøglen. |
+| `RecordKeyControllerTestAsync(Guid id, KeyControllerTestDto test)` | Gemmer seneste test af Master Key (tidspunkt, udfald, besked, status, varighed og antal nøgler). |
+| `ActivateAsync(Guid id, DateTime activatedAt)` | Kladde → Aktiv med `ActivatedAt` og ny `ConcurrencyStamp`. `false` for andre statusser. |
+| `RecordKeySyncAsync(Guid id, DateTime attemptedAt, bool succeeded)` | Sætter `KeysSyncAttemptedAt`. Ved succes også `KeysSyncedAt` og `KeysStale = false`, ved fejl `KeysStale = true`. |
+| `GetDueForKeySyncAsync(DateTime attemptedBefore, int limit)` | Id'erne på aktive services, der aldrig er forsøgt eller ikke er forsøgt siden `attemptedBefore`, ældste først. |
 
 ## Faldgruber
 - Navn og gruppe sammenlignes uden forskel på store og små bogstaver (`NOCASE`). KeyController-URL'en sammenlignes på `UrlKey` (trimmet, små bogstaver og uden `/` til sidst).
 - Det unikke indeks på (navn, miljø) gælder kun ikke-arkiverede services. Både dublet-tjekket og indekset afviser, så to samtidige oprettelser ikke begge lykkes (SQLite-fejl 2067 bliver til `DuplicateName`).
 - `ConcurrencyStamp` skiftes ved hver ændring. En formular skal sende den stamp, den blev vist med.
 - `ServiceAccessDto` uden adgang (standardværdien) giver ingen services. Administratorer får `AllServices` fra `ServiceAccess`.
+- Test- og synkroniseringskolonnerne skrives med `ExecuteUpdate` uden at skifte `ConcurrencyStamp`, så en baggrundssynkronisering ikke giver en formular en konflikt. Kun aktivering skifter stemplet.
 - Repositoriet rører aldrig hemmelighederne. Sletter du en nøglerække, så slet også hemmeligheden (det gør `ServiceManager`).

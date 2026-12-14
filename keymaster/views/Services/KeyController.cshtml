@@ -1,0 +1,206 @@
+@model keymaster.ViewModels.Services.KeyControllerServicesViewModel
+@{
+    ViewData["Title"] = $"KeyController – {Model.Header.Name}";
+    var header = Model.Header;
+}
+<partial name="_Header" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")" />
+
+<partial name="_Tabs" model="header" />
+
+<div class="stack">
+    @if (header.Status == keymaster.Data.Models.ServiceStatus.Draft)
+    {
+        <km-alert tone="info" title="Kladde">
+            Servicen bliver aktiv, når Master Key er testet og godkendt af KeyController. Derefter synkroniseres nøglerne @Model.IntervalText.
+        </km-alert>
+    }
+    @if (Model.IsStale)
+    {
+        <km-alert tone="warning" title="Kopien af nøglerne kan være forældet">
+            Seneste synkronisering fejlede <km-time value="@Model.KeysSyncAttemptedAt" />. Intet er slettet, og kopien er fra <km-time value="@Model.KeysSyncedAt" fallback="ingen synkronisering" />.
+        </km-alert>
+    }
+    @if (Model.TestIsOutdated)
+    {
+        <km-alert tone="warning" title="Master Key er skiftet efter seneste test">
+            Test den nye Master Key, så du ved, at KeyController godkender den.
+        </km-alert>
+    }
+
+    <div class="grid g2">
+        <km-card title="KeyController-forbindelse">
+            <div class="kv">
+                <div><small>Status</small><span><km-badge tone="@Model.StatusTone">@Model.StatusText</km-badge></span></div>
+                <div><small>Endpoint</small><span class="mono url">@(Model.Url ?? "–")</span></div>
+                <div><small>Autentifikation</small><span>Master Key i headeren x-api-key</span></div>
+                <div><small>Kontrakt</small><span>@Model.ContractText</span></div>
+                <div><small>Nøgler</small><span>Fælles for REST og MCP</span></div>
+                <div><small>Master Key skiftet</small><span><km-time value="@Model.MasterKeyChangedAt" fallback="–" /></span></div>
+                <div><small>Master Key sidst godkendt</small><span><km-time value="@Model.MasterKeyValidatedAt" fallback="aldrig" /></span></div>
+            </div>
+            <p class="muted small">@Model.StatusDescription</p>
+            @if (Model.CanTest || Model.CanChangeMasterKey)
+            {
+                <div class="actions-row">
+                    @if (Model.CanTest)
+                    {
+                        <form asp-action="TestMasterKey" asp-route-id="@header.Id" method="post">
+                            <button type="submit" class="btn primary"><km-icon name="check" />Test Master Key</button>
+                        </form>
+                    }
+                    @if (Model.CanChangeMasterKey)
+                    {
+                        <a class="btn" asp-action="MasterKey" asp-route-id="@header.Id"><km-icon name="key" />Skift Master Key</a>
+                    }
+                </div>
+            }
+        </km-card>
+
+        <km-card title="Synkronisering">
+            <km-alert tone="info">
+                Kun læsning: KeyMaster henter hele nøglelisten fra KeyController @Model.IntervalText og gemmer en kopi. Et ufuldstændigt svar sletter aldrig noget.
+            </km-alert>
+            <div class="kv">
+                <div><small>Seneste synkronisering</small><span><km-time value="@Model.KeysSyncedAt" fallback="aldrig" /></span></div>
+                <div><small>Seneste forsøg</small><span><km-time value="@Model.KeysSyncAttemptedAt" fallback="aldrig" /></span></div>
+                <div><small>Nøgler i kopien</small><span>@Model.KeyCount (@Model.ActiveKeyCount aktive)</span></div>
+                <div><small>Fjernet på servicen</small><span>@Model.RemovedKeyCount</span></div>
+            </div>
+            @if (Model.CanSync)
+            {
+                <div class="actions-row">
+                    <form asp-action="Sync" asp-route-id="@header.Id" method="post">
+                        <button type="submit" class="btn"><km-icon name="refresh" />Synkronisér nu</button>
+                    </form>
+                </div>
+            }
+            else if (Model.SyncUnavailableReason is not null)
+            {
+                <p class="muted small">@Model.SyncUnavailableReason</p>
+            }
+        </km-card>
+    </div>
+
+    <km-card title="Test af forbindelsen">
+        @if (Model.Test is null)
+        {
+            <km-state kind="empty" title="Master Key er ikke testet endnu" icon="key">
+                @(Model.CanTest ? "Klik på Test Master Key. Testen læser kun nøglelisten og ændrer intet på servicen." : "En administrator tester Master Key.")
+            </km-state>
+        }
+        else
+        {
+            var test = Model.Test;
+            <div class="kv">
+                <div><small>Testet</small><span><km-time value="@test.TestedAt" format="full" /></span></div>
+                <div><small>Udfald</small><span><km-badge tone="@test.OutcomeTone">@test.OutcomeText</km-badge></span></div>
+                <div><small>Varighed</small><span>@(test.DurationMs is null ? "–" : $"{test.DurationMs} ms")</span></div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(test.Message))
+            {
+                <km-alert tone="danger">@test.Message</km-alert>
+            }
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Kontroller i seneste test</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Kontrol</th>
+                            <th scope="col">Resultat</th>
+                            <th scope="col">Detaljer</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var check in test.Checks)
+                        {
+                            <tr>
+                                <th scope="row">@check.Name</th>
+                                <td><km-badge tone="@check.Tone">@check.ResultText</km-badge></td>
+                                <td class="muted">@(check.Detail ?? "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted small">REST- og MCP-kontrollerne kommer med overvågningen.</p>
+        }
+    </km-card>
+
+    <km-card title="Seneste synkroniseringer">
+        @if (Model.RecentRuns.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen synkroniseringer endnu" icon="refresh" />
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Seneste synkroniseringer</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Startet</th>
+                            <th scope="col">Udløser</th>
+                            <th scope="col">Udfald</th>
+                            <th scope="col">Resultat</th>
+                            <th scope="col">Varighed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var run in Model.RecentRuns)
+                        {
+                            <tr>
+                                <td><km-time value="@run.StartedAt" format="full" /></td>
+                                <td>@run.TriggerText</td>
+                                <td><km-badge tone="@run.OutcomeTone">@run.OutcomeText</km-badge></td>
+                                <td>
+                                    @(run.ResultText ?? run.ErrorText ?? "–")
+                                    @if (run.CorrelationId is not null)
+                                    {
+                                        <small class="muted mono">Korrelations-id @run.CorrelationId</small>
+                                    }
+                                </td>
+                                <td>@(run.DurationMs is null ? "–" : $"{run.DurationMs} ms")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </km-card>
+
+    <div class="grid g2">
+        <km-card title="@($"Kontrakt: {Model.ContractText}")">
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Det, kontrakten understøtter</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Funktion</th>
+                            <th scope="col">Understøttet</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var capability in Model.Capabilities)
+                        {
+                            <tr>
+                                <th scope="row">@capability.Name</th>
+                                <td><km-badge tone="@(capability.Supported ? "green" : "gray")">@(capability.Supported ? "Ja" : "Nej")</km-badge></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </km-card>
+
+        <km-card title="Rotation af Master Key">
+            <p>Standarden kan ikke skifte Master Key via KeyController, fordi nøglen står i servicens konfiguration. Skift den sådan:</p>
+            <ol>
+                <li>Lav en ny Master Key, og sæt den i <span class="mono">ApiKeys:MasterKey</span> på servicen. Genstart servicen.</li>
+                <li>Gem den nye værdi i KeyMaster med <strong>Skift Master Key</strong>.</li>
+                <li>Klik på <strong>Test Master Key</strong>, og kontrollér, at KeyController godkender den.</li>
+            </ol>
+            <p class="muted small">Mellem trin 1 og 2 fejler synkroniseringen, og kopien markeres forældet. Intet slettes.</p>
+        </km-card>
+    </div>
+</div>

@@ -34,6 +34,10 @@ public static class AuditActions
     public const string ServiceMasterKeyReplaced = "service.master_key_replaced";
     public const string ServiceMonitorKeyChanged = "service.monitor_key_changed";
     public const string UserServiceAccessChanged = "user.service_access_changed";
+    public const string ServiceMasterKeyTested = "service.master_key_tested";
+    public const string ServiceActivated = "service.activated";
+    public const string ServiceKeysSynced = "service.keys_synced";
+    public const string ServiceKeysSyncFailed = "service.keys_sync_failed";
 
     private static readonly Dictionary<string, string> Names = new()
     {
@@ -61,7 +65,11 @@ public static class AuditActions
         [ServiceResumed] = "Service genoptaget",
         [ServiceMasterKeyReplaced] = "Master Key skiftet",
         [ServiceMonitorKeyChanged] = "Overvågningsnøgle ændret",
-        [UserServiceAccessChanged] = "Adgang til services ændret"
+        [UserServiceAccessChanged] = "Adgang til services ændret",
+        [ServiceMasterKeyTested] = "Master Key testet",
+        [ServiceActivated] = "Service aktiveret",
+        [ServiceKeysSynced] = "Nøgler synkroniseret",
+        [ServiceKeysSyncFailed] = "Planlagt synkronisering fejlede"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

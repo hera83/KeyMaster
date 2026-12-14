@@ -1,0 +1,751 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "KeyController-standarden (templatens KeysController og HealthController)",
+    "description": "Udsnit af testservicens OpenAPI-dokument (.tests/testservice, Standard v1). Kun Keys og Health.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/Health/Get": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "description": "Adgang: Alle, også uden nøgle.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetAll": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Create": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Update/{id}": {
+      "put": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Keys/Rollover/{id}": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn. Påkrævet, højst 200 tegn."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen. Valgfri, højst 200 tegn."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen. Valgfri, højst 1000 tegn."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC, ISO 8601), hvor nøglen holder op med at virke. Udelad for ingen udløb.",
+            "format": "date-time"
+          }
+        },
+        "description": "En ny API-nøgle."
+      },
+      "CreateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn."
+          },
+          "key": {
+            "type": "string",
+            "description": "Den rå nøgle. Vises kun denne ene gang og skal sendes i headeren x-api-key."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "De første 12 tegn af nøglen efterfulgt af …. Den rå nøgle vises kun ved oprettelse og rollover."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. En deaktiveret nøgle afvises med det samme."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen, eller null."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC), hvor nøglen holder op med at virke, eller null for ingen udløb.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC) for seneste rollover, eller null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Sidst ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Den nye API-nøgle med den rå nøgle i key, som kun vises denne ene gang."
+      },
+      "GetAllKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "De første 12 tegn af nøglen efterfulgt af …. Den rå nøgle vises kun ved oprettelse og rollover."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. En deaktiveret nøgle afvises med det samme."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen, eller null."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC), hvor nøglen holder op med at virke, eller null for ingen udløb.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC) for seneste rollover, eller null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Sidst ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "En API-nøgle uden den rå nøgle."
+      },
+      "GetByIdKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "De første 12 tegn af nøglen efterfulgt af …. Den rå nøgle vises kun ved oprettelse og rollover."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. En deaktiveret nøgle afvises med det samme."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen, eller null."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC), hvor nøglen holder op med at virke, eller null for ingen udløb.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC) for seneste rollover, eller null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Sidst ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "En API-nøgle uden den rå nøgle."
+      },
+      "GetHealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Healthy, når serveren svarer."
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "Serverens tid (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Serverens status."
+      },
+      "RolloverKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn."
+          },
+          "key": {
+            "type": "string",
+            "description": "Den rå nøgle. Vises kun denne ene gang og skal sendes i headeren x-api-key."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "De første 12 tegn af nøglen efterfulgt af …. Den rå nøgle vises kun ved oprettelse og rollover."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. En deaktiveret nøgle afvises med det samme."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen, eller null."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC), hvor nøglen holder op med at virke, eller null for ingen udløb.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC) for seneste rollover, eller null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Sidst ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "API-nøglen med den nye rå nøgle i key, som kun vises denne ene gang."
+      },
+      "UpdateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn. Påkrævet, højst 200 tegn."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår nøglen fra med det samme."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen. Valgfri, højst 200 tegn."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen. Valgfri, højst 1000 tegn."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC, ISO 8601), hvor nøglen holder op med at virke. Udelad for ingen udløb.",
+            "format": "date-time"
+          }
+        },
+        "description": "Alle felter på API-nøglen. Overskriver de nuværende værdier."
+      },
+      "UpdateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn, fx klientens eller integrationens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "De første 12 tegn af nøglen efterfulgt af …. Den rå nøgle vises kun ved oprettelse og rollover."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. En deaktiveret nøgle afvises med det samme."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fri note om nøglen, eller null."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC), hvor nøglen holder op med at virke, eller null for ingen udløb.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunkt (UTC) for seneste rollover, eller null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Sidst ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Den rettede API-nøgle uden den rå nøgle."
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "API key required for every request. Use the master key from configuration, or a standard key issued via Keys/Create.",
+        "name": "x-api-key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Keys"
+    },
+    {
+      "name": "Logs"
+    },
+    {
+      "name": "Notes"
+    }
+  ]
+}

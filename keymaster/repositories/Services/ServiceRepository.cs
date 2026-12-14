@@ -1,5 +1,7 @@
 using keymaster.Data;
+using keymaster.Data.Configurations;
 using keymaster.Data.Models;
+using keymaster.Extensions;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.Repositories.Services.Interfaces;
 using keymaster.Repositories.Services.Mappers;
@@ -229,6 +231,53 @@ public class ServiceRepository(KeyMasterDbContext dbContext, TimeProvider timePr
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    public async Task<bool> RecordKeyControllerTestAsync(Guid id, KeyControllerTestDto test, CancellationToken cancellationToken = default)
+    {
+        var outcome = test.Outcome.Truncate(ServiceConfiguration.OutcomeLength);
+        var message = test.Message?.Truncate(ServiceConfiguration.MessageLength);
+        return await dbContext.Services.Where(x => x.Id == id).ExecuteUpdateAsync(x => x
+            .SetProperty(s => s.KeyControllerTestedAt, test.TestedAt)
+            .SetProperty(s => s.KeyControllerTestOutcome, outcome)
+            .SetProperty(s => s.KeyControllerTestMessage, message)
+            .SetProperty(s => s.KeyControllerTestStatusCode, test.StatusCode)
+            .SetProperty(s => s.KeyControllerTestDurationMs, test.DurationMs)
+            .SetProperty(s => s.KeyControllerTestKeyCount, test.KeyCount), cancellationToken) > 0;
+    }
+
+    public async Task<bool> ActivateAsync(Guid id, DateTime activatedAt, CancellationToken cancellationToken = default) =>
+        await dbContext.Services.Where(x => x.Id == id && x.Status == ServiceStatus.Draft).ExecuteUpdateAsync(x => x
+            .SetProperty(s => s.Status, ServiceStatus.Active)
+            .SetProperty(s => s.ActivatedAt, activatedAt)
+            .SetProperty(s => s.ConcurrencyStamp, Guid.NewGuid())
+            .SetProperty(s => s.UpdatedAt, activatedAt), cancellationToken) > 0;
+
+    public async Task<bool> RecordKeySyncAsync(Guid id, DateTime attemptedAt, bool succeeded, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Services.Where(x => x.Id == id);
+        var updated = succeeded
+            ? await query.ExecuteUpdateAsync(x => x
+                .SetProperty(s => s.KeysSyncAttemptedAt, attemptedAt)
+                .SetProperty(s => s.KeysSyncedAt, attemptedAt)
+                .SetProperty(s => s.KeysStale, false), cancellationToken)
+            : await query.ExecuteUpdateAsync(x => x
+                .SetProperty(s => s.KeysSyncAttemptedAt, attemptedAt)
+                .SetProperty(s => s.KeysStale, true), cancellationToken);
+        return updated > 0;
+    }
+
+    public async Task<bool> MarkCredentialValidatedAsync(
+        Guid serviceId, ServiceCredentialPurpose purpose, DateTime validatedAt, CancellationToken cancellationToken = default) =>
+        await dbContext.ServiceCredentials.Where(x => x.ServiceId == serviceId && x.Purpose == purpose)
+            .ExecuteUpdateAsync(x => x.SetProperty(c => c.LastValidatedAt, validatedAt), cancellationToken) > 0;
+
+    public Task<List<Guid>> GetDueForKeySyncAsync(DateTime attemptedBefore, int limit, CancellationToken cancellationToken = default) =>
+        dbContext.Services.AsNoTracking()
+            .Where(x => x.Status == ServiceStatus.Active && (x.KeysSyncAttemptedAt == null || x.KeysSyncAttemptedAt < attemptedBefore))
+            .OrderBy(x => x.KeysSyncAttemptedAt == null ? 0 : 1).ThenBy(x => x.KeysSyncAttemptedAt)
+            .Select(x => x.Id)
+            .Take(Math.Clamp(limit, 1, MaxPageSize))
+            .ToListAsync(cancellationToken);
 
     /// <summary>Services, brugeren har adgang til. Administratorer (AllServices) ser alle.</summary>
     private IQueryable<Service> Visible(ServiceAccessDto access)
