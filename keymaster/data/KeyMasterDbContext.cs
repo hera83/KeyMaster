@@ -7,6 +7,8 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Secret> Secrets => Set<Secret>();
+    public DbSet<AllowedDestination> AllowedDestinations => Set<AllowedDestination>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,0 +1,64 @@
+@using keymaster.Infrastructure.Outbound
+@model keymaster.ViewModels.AllowedDestinations.TestAllowedDestinationsViewModel
+@{
+    ViewData["Title"] = "Test en adresse";
+}
+<km-page-header title="Test en adresse" description="Se, om KeyMaster må og kan kalde en adresse. Testen sender en GET uden nøgler og læser kun statuskoden.">
+    <a class="btn" asp-action="Index"><km-icon name="arrow-left" />Tilladte destinationer</a>
+</km-page-header>
+
+<div class="stack">
+<section class="card narrow">
+    <form asp-action="Test" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <div class="field">
+            <label asp-for="Url"></label>
+            <input asp-for="Url" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/api/Health/Get" />
+            <span asp-validation-for="Url"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Purpose"></label>
+            <select asp-for="Purpose" asp-items="Html.GetEnumSelectList<OutboundPurpose>()"></select>
+            <span asp-validation-for="Purpose"></span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary"><km-icon name="activity" />Test</button>
+        </div>
+    </form>
+</section>
+
+@if (Model.Result is { } result)
+{
+    <section class="card narrow" aria-live="polite">
+        <h2>Resultat</h2>
+        @switch (result.Outcome)
+        {
+            case OutboundProbeOutcome.Reached:
+                <km-alert tone="success" title="KeyMaster kan nå adressen">@result.Message</km-alert>
+                break;
+            case OutboundProbeOutcome.Blocked:
+                <km-alert tone="danger" title="Blokeret">@result.Message</km-alert>
+                break;
+            default:
+                <km-alert tone="warning" title="Forbindelsen mislykkedes">@result.Message</km-alert>
+                break;
+        }
+        <div class="kv">
+            <div><small>Adresse</small><span class="mono">@Model.Url</span></div>
+            <div><small>Formål</small><span>@Model.Purpose.GetDisplayName()</span></div>
+            @if (result.StatusCode is not null)
+            {
+                <div><small>Statuskode</small><span>@result.StatusCode</span></div>
+            }
+            @if (result.DurationMs is not null)
+            {
+                <div><small>Svartid</small><span>@result.DurationMs ms</span></div>
+            }
+            @if (result.Addresses.Count > 0)
+            {
+                <div><small>IP-adresser</small><span class="mono">@string.Join(", ", result.Addresses)</span></div>
+            }
+        </div>
+    </section>
+}
+</div>

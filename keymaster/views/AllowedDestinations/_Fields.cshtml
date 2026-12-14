@@ -1,0 +1,34 @@
+@model keymaster.ViewModels.AllowedDestinations.AllowedDestinationFormViewModel
+
+<div class="form-grid">
+    <div class="field full">
+        <label asp-for="Host"></label>
+        <input asp-for="Host" autocomplete="off" spellcheck="false" aria-describedby="host-help" />
+        <span asp-validation-for="Host"></span>
+        <p class="muted tiny" id="host-help">Et værtsnavn (fx localhost eller api.intern.lan), alle underdomæner (*.intern.lan), en IP-adresse (fx 127.0.0.1) eller et net (fx 192.168.1.0/24).</p>
+    </div>
+
+    <div class="field">
+        <label asp-for="Port"></label>
+        <input asp-for="Port" type="number" min="1" max="65535" inputmode="numeric" aria-describedby="port-help" />
+        <span asp-validation-for="Port"></span>
+        <p class="muted tiny" id="port-help">Tom: alle porte.</p>
+    </div>
+
+    <div class="field">
+        <label asp-for="Purpose"></label>
+        <select asp-for="Purpose" asp-items="Html.GetEnumSelectList<OutboundPurpose>()">
+            <option value="">Alle formål</option>
+        </select>
+        <span asp-validation-for="Purpose"></span>
+    </div>
+
+    <div class="field full">
+        <label asp-for="Description"></label>
+        <input asp-for="Description" autocomplete="off" />
+        <span asp-validation-for="Description"></span>
+    </div>
+</div>
+
+<label class="checkline"><input asp-for="AllowHttp" aria-describedby="http-help" /> @Html.DisplayNameFor(m => m.AllowHttp)</label>
+<p class="muted tiny" id="http-help">Kun til services uden TLS, fx i et hjemmenetværk. Nøgler sendes så ukrypteret over netværket.</p>

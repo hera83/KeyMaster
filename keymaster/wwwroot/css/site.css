@@ -1053,6 +1053,15 @@ label {
     margin-bottom: 0;
 }
 
+.notice ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+
+.notice li + li {
+    margin-top: 3px;
+}
+
 .notice.success {
     color: var(--green);
     background: color-mix(in srgb, var(--green) 8%, var(--paper));

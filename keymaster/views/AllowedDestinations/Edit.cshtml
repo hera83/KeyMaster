@@ -1,0 +1,17 @@
+@model keymaster.ViewModels.AllowedDestinations.EditAllowedDestinationsViewModel
+@{
+    ViewData["Title"] = "Ret destination";
+}
+<km-page-header title="Ret destination" description="Ændringen virker med det samme, også for kald, der er i gang." />
+
+<section class="card narrow">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="Id" type="hidden" />
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Gem</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

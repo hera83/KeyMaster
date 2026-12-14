@@ -1,0 +1,16 @@
+@model keymaster.ViewModels.AllowedDestinations.CreateAllowedDestinationsViewModel
+@{
+    ViewData["Title"] = "Tilføj destination";
+}
+<km-page-header title="Tilføj destination" description="Giv KeyMaster lov til at kalde en vært eller et net, som ellers er blokeret." />
+
+<section class="card narrow">
+    <form asp-action="Create" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly"></div>
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Tilføj</button>
+            <a class="btn" asp-action="Index">Annullér</a>
+        </div>
+    </form>
+</section>

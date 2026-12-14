@@ -6,14 +6,20 @@ using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.ErrorHandling;
 using keymaster.Infrastructure.Logging;
+using keymaster.Infrastructure.Outbound;
+using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
+using keymaster.Repositories.AllowedDestinations;
+using keymaster.Repositories.AllowedDestinations.Interfaces;
 using keymaster.Repositories.AuditEntries;
 using keymaster.Repositories.AuditEntries.Interfaces;
 using keymaster.Repositories.Health;
 using keymaster.Repositories.Health.Interfaces;
 using keymaster.Repositories.Logs;
 using keymaster.Repositories.Logs.Interfaces;
+using keymaster.Repositories.Secrets;
+using keymaster.Repositories.Secrets.Interfaces;
 using keymaster.Repositories.Users;
 using keymaster.Repositories.Users.Dtos;
 using keymaster.Repositories.Users.Interfaces;
@@ -41,6 +47,7 @@ builder.Host.UseSerilog((_, _, loggerConfiguration) => loggerConfiguration
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)   // Ellers logges hvert udgående kald.
     .Enrich.FromLogContext()
     .Enrich.With<RedactingEnricher>()   // Secrets i log-værdier redigeres, før de skrives (SecretRedactor).
     .WriteTo.Console()
@@ -80,7 +87,28 @@ builder.Services.Configure<RazorViewEngineOptions>(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+// Secret store (infrastructure/Secrets): AES-256-GCM med nøglen fra SecretStore:EncryptionKey. Appen starter ikke uden en gyldig nøgle.
+builder.Services.AddSingleton(SecretKeyRing.FromConfiguration(builder.Configuration));
+builder.Services.AddSingleton<SecretProtector>();
+
+// Udgående kald (infrastructure/Outbound): SSRF-beskyttelse og én HttpClient pr. formål (OutboundClients).
+// Kald til services går altid gennem disse klienter og aldrig gennem en almindelig HttpClient.
 builder.Services.AddHttpClient();
+builder.Services.AddSingleton(OutboundPolicySettings.From(builder.Configuration));
+builder.Services.AddSingleton<IHostResolver, DnsHostResolver>();
+builder.Services.AddSingleton<OutboundPolicy>();
+builder.Services.AddSingleton<OutboundProbe>();
+foreach (var outbound in OutboundClients.All)
+{
+    builder.Services.AddHttpClient(outbound.Name, client =>
+        {
+            client.Timeout = outbound.Timeout;
+            client.MaxResponseContentBufferSize = outbound.MaxResponseBytes;
+        })
+        .ConfigurePrimaryHttpMessageHandler(services => OutboundHttpHandlerFactory.Create(services.GetRequiredService<OutboundPolicy>(), outbound.Purpose))
+        .AddHttpMessageHandler(services => new OutboundPolicyHandler(services.GetRequiredService<OutboundPolicy>(), outbound.Purpose));
+}
+
 builder.Services.AddHttpContextAccessor();
 
 // Login-begrænsning (infrastructure/Security): pr. IP-adresse med rate limiteren og pr. brugernavn med LoginThrottle.
@@ -162,6 +190,8 @@ builder.Services.AddScoped<ILogRepository, LogRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IHealthRepository, HealthRepository>();
 builder.Services.AddScoped<IAuditEntryRepository, AuditEntryRepository>();
+builder.Services.AddScoped<ISecretRepository, SecretRepository>();
+builder.Services.AddScoped<IAllowedDestinationRepository, AllowedDestinationRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();

@@ -1,0 +1,3 @@
+namespace keymaster.ViewModels.AllowedDestinations;
+
+public class CreateAllowedDestinationsViewModel : AllowedDestinationFormViewModel;

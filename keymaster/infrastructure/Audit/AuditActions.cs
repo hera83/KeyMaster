@@ -15,6 +15,10 @@ public static class AuditActions
     public const string UserPasswordReset = "user.password_reset";
     public const string UserDeleted = "user.deleted";
 
+    public const string DestinationCreated = "destination.created";
+    public const string DestinationUpdated = "destination.updated";
+    public const string DestinationDeleted = "destination.deleted";
+
     private static readonly Dictionary<string, string> Names = new()
     {
         [Login] = "Login",
@@ -23,7 +27,10 @@ public static class AuditActions
         [UserCreated] = "Bruger oprettet",
         [UserUpdated] = "Bruger rettet",
         [UserPasswordReset] = "Ny adgangskode sat",
-        [UserDeleted] = "Bruger slettet"
+        [UserDeleted] = "Bruger slettet",
+        [DestinationCreated] = "Tilladt destination oprettet",
+        [DestinationUpdated] = "Tilladt destination rettet",
+        [DestinationDeleted] = "Tilladt destination slettet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

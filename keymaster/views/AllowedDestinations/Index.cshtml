@@ -1,0 +1,90 @@
+@model keymaster.ViewModels.AllowedDestinations.IndexAllowedDestinationsViewModel
+@{
+    ViewData["Title"] = "Tilladte destinationer";
+}
+<km-page-header title="Tilladte destinationer" description="Administration · Sikkerhed. De adresser, KeyMaster må kalde ud over offentlige https-adresser. Ændringer virker med det samme.">
+    <a class="btn" asp-action="Test"><km-icon name="activity" />Test en adresse</a>
+    <a class="btn primary" asp-action="Create"><km-icon name="plus" />Tilføj destination</a>
+</km-page-header>
+
+<div class="stack">
+<km-alert tone="info" title="Sådan beskytter KeyMaster udgående kald">
+    <ul>
+        <li><strong>Altid blokeret:</strong> link-local og cloud-metadata (fx 169.254.169.254), multicast, 0.0.0.0 og reserverede net, også med en tilladt destination.</li>
+        <li><strong>Kræver en tilladt destination:</strong> loopback (fx localhost og 127.0.0.1) og private net (fx 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 og fd00::/8).</li>
+        @if (Model.RequireAllowlistForPublicAddresses)
+        {
+            <li><strong>Offentlige adresser</strong> kræver også en tilladt destination på denne installation.</li>
+        }
+        else
+        {
+            <li><strong>Offentlige adresser</strong> må kaldes med https uden en tilladt destination.</li>
+        }
+        <li><strong>http</strong> kræver altid en destination med <strong>Tillad http</strong>. Omdirigeringer følges aldrig, og certifikater kontrolleres altid.</li>
+    </ul>
+</km-alert>
+
+<section class="card">
+    @if (Model.Items.Count == 0)
+    {
+        <km-state kind="empty" title="Ingen tilladte destinationer" icon="shield">
+            <p>Tilføj en destination for at nå en service på localhost eller et privat net.</p>
+        </km-state>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Tilladte destinationer</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Vært eller net</th>
+                        <th scope="col">Port</th>
+                        <th scope="col">Formål</th>
+                        <th scope="col">Protokol</th>
+                        <th scope="col">Beskrivelse</th>
+                        <th scope="col">Ændret</th>
+                        <th scope="col" class="actions"><span class="visually-hidden">Handlinger</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var destination in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <span class="strong mono">@destination.Host</span>
+                                <small>@destination.KindText</small>
+                            </td>
+                            <td>@destination.PortText</td>
+                            <td>@destination.PurposeText</td>
+                            <td>
+                                @if (destination.AllowHttp)
+                                {
+                                    <km-badge tone="amber" icon="alert">http og https</km-badge>
+                                }
+                                else
+                                {
+                                    <km-badge tone="green" icon="lock">Kun https</km-badge>
+                                }
+                            </td>
+                            <td>@(destination.Description ?? "–")</td>
+                            <td><km-time value="@destination.UpdatedAt" /></td>
+                            <td class="actions">
+                                <div class="actions-row">
+                                    <a class="btn small" asp-action="Edit" asp-route-id="@destination.Id"><km-icon name="edit" />Ret</a>
+                                    <km-confirm action="@Url.Action("Delete", new { id = destination.Id })"
+                                                button-text="Slet" button-icon="trash" button-class="btn small"
+                                                title="Slet tilladt destination"
+                                                consequence="@($"{destination.Summary} slettes. Kald, der kun var tilladt af den, afvises med det samme.")"
+                                                confirm-text="Slet destination"
+                                                require-reason="true" />
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+</div>
