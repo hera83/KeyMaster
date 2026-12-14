@@ -29,7 +29,18 @@
             </div>
         </div>
 
-        <label class="checkline"><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+        <div class="field">
+            <label asp-for="Role"></label>
+            <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" aria-describedby="role-help"></select>
+            <span asp-validation-for="Role"></span>
+        </div>
+        <dl class="role-help" id="role-help">
+            @foreach (var role in Enum.GetValues<UserRole>())
+            {
+                <dt>@role.GetDisplayName()</dt>
+                <dd>@role.GetDisplayDescription()</dd>
+            }
+        </dl>
 
         <div class="form-actions">
             <button type="submit" class="btn primary">Opret</button>

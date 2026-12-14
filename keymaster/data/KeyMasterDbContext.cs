@@ -6,6 +6,7 @@ namespace keymaster.Data;
 public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -15,6 +16,12 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        // Revisionsloggen kan kun tilføjes til. Den eneste sletning er oprydning efter retention (step 17).
+        if (ChangeTracker.Entries<AuditEntry>().Any(x => x.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Revisionsloggen kan kun tilføjes til. Linjer kan ikke ændres eller slettes.");
+        }
+
         var now = DateTime.UtcNow;
         foreach (var entry in ChangeTracker.Entries<EntityBase>())
         {

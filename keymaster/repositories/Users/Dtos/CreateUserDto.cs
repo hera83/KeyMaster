@@ -1,3 +1,5 @@
+using keymaster.Data.Models;
+
 namespace keymaster.Repositories.Users.Dtos;
 
 public class CreateUserDto
@@ -8,5 +10,5 @@ public class CreateUserDto
     /// <summary>Klartekst. Hashes i repositoriet og gemmes aldrig.</summary>
     public string Password { get; set; } = string.Empty;
 
-    public bool IsAdmin { get; set; }
+    public UserRole Role { get; set; } = UserRole.ReadOnly;
 }

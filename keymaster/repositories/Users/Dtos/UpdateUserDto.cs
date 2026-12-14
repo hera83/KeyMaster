@@ -1,8 +1,10 @@
+using keymaster.Data.Models;
+
 namespace keymaster.Repositories.Users.Dtos;
 
 public class UpdateUserDto
 {
     public string DisplayName { get; set; } = string.Empty;
-    public bool IsAdmin { get; set; }
+    public UserRole Role { get; set; } = UserRole.ReadOnly;
     public bool IsActive { get; set; }
 }

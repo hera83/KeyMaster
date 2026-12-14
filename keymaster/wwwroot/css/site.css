@@ -934,6 +934,55 @@ label {
     margin-top: 6px;
 }
 
+/* Filterlinje med synlige etiketter (fx revisionsloggen): felterne står på linje med knapperne. */
+.toolbar.labeled {
+    align-items: flex-end;
+}
+
+.toolbar-field {
+    display: grid;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.toolbar-field label {
+    margin-bottom: 0;
+}
+
+/* Datofelter er lidt lavere end tekstfelter og valglister i nogle browsere. */
+.toolbar-field input,
+.toolbar-field select {
+    height: 40px;
+}
+
+.toolbar .toolbar-field input[type="date"] {
+    width: 160px;
+}
+
+.toolbar-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* Rollerne og hvad de giver adgang til, under rollevalget. */
+.role-help {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.role-help dt {
+    font-weight: 700;
+}
+
+.role-help dd {
+    margin: 0;
+    color: var(--muted);
+}
+
 .checkline {
     display: flex;
     align-items: center;
@@ -1459,8 +1508,19 @@ dialog.dialog::backdrop {
         gap: 14px;
     }
 
-    .toolbar input {
+    .toolbar input,
+    .toolbar select,
+    .toolbar-field,
+    .toolbar .toolbar-field input[type="date"] {
         width: 100%;
+    }
+
+    .role-help {
+        grid-template-columns: 1fr;
+    }
+
+    .role-help dd {
+        margin-bottom: 6px;
     }
 
     /* Uden JavaScript står menuen øverst. Med JavaScript glider den ind fra venstre. */

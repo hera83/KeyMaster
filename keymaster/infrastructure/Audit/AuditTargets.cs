@@ -1,0 +1,7 @@
+namespace keymaster.Infrastructure.Audit;
+
+/// <summary>Objekttyperne i revisionsloggen. Teksten vises i kolonnen Objekt.</summary>
+public static class AuditTargets
+{
+    public const string User = "Bruger";
+}

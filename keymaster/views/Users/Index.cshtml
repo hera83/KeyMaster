@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Brugere";
 }
-<km-page-header title="Brugere" description="Personer, der kan logge ind i KeyMaster, og deres rettigheder.">
+<km-page-header title="Brugere" description="Personer, der kan logge ind i KeyMaster, og deres roller.">
     <a class="btn primary" asp-action="Create"><km-icon name="plus" />Opret bruger</a>
 </km-page-header>
 
@@ -37,14 +37,7 @@
                                 <small class="mono">@user.UserName</small>
                             </td>
                             <td>
-                                @if (user.IsAdmin)
-                                {
-                                    <km-badge tone="blue">Administrator</km-badge>
-                                }
-                                else
-                                {
-                                    <km-badge tone="gray">Bruger</km-badge>
-                                }
+                                <km-badge tone="@(user.Role is UserRole.Administrator or UserRole.ApiAdministrator ? "blue" : "gray")">@user.Role.GetDisplayName()</km-badge>
                             </td>
                             <td>
                                 @if (user.IsActive)

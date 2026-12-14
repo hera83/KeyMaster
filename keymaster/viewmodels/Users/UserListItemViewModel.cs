@@ -1,3 +1,5 @@
+using keymaster.Data.Models;
+
 namespace keymaster.ViewModels.Users;
 
 public class UserListItemViewModel
@@ -5,7 +7,7 @@ public class UserListItemViewModel
     public Guid Id { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
-    public bool IsAdmin { get; set; }
+    public UserRole Role { get; set; }
     public bool IsActive { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public bool IsCurrentUser { get; set; }

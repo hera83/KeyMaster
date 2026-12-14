@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Ret bruger";
 }
-<km-page-header title="Ret bruger" description="Ændrede rettigheder og deaktivering slår igennem med det samme." />
+<km-page-header title="Ret bruger" description="En ændret rolle og deaktivering slår igennem med det samme." />
 
 <section class="card narrow">
     <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-stack">
@@ -20,10 +20,32 @@
             <span asp-validation-for="DisplayName"></span>
         </div>
 
-        <div>
-            <label class="checkline"><input asp-for="IsAdmin" /> @Html.DisplayNameFor(m => m.IsAdmin)</label>
+        @if (Model.IsCurrentUser)
+        {
+            <input asp-for="Role" type="hidden" />
+            <input asp-for="IsActive" type="hidden" />
+            <div class="kv">
+                <div><small>@Html.DisplayNameFor(m => m.Role)</small><span>@Model.Role.GetDisplayName()</span></div>
+                <div><small>@Html.DisplayNameFor(m => m.IsActive)</small><span>Ja</span></div>
+            </div>
+            <p class="muted small">Du kan ikke ændre din egen rolle eller deaktivere dig selv. Bed en anden administrator om det.</p>
+        }
+        else
+        {
+            <div class="field">
+                <label asp-for="Role"></label>
+                <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" aria-describedby="role-help"></select>
+                <span asp-validation-for="Role"></span>
+            </div>
+            <dl class="role-help" id="role-help">
+                @foreach (var role in Enum.GetValues<UserRole>())
+                {
+                    <dt>@role.GetDisplayName()</dt>
+                    <dd>@role.GetDisplayDescription()</dd>
+                }
+            </dl>
             <label class="checkline"><input asp-for="IsActive" /> @Html.DisplayNameFor(m => m.IsActive)</label>
-        </div>
+        }
 
         <div class="form-actions">
             <button type="submit" class="btn primary">Gem</button>

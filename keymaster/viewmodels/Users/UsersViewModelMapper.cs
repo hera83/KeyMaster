@@ -1,3 +1,6 @@
+using keymaster.Data.Models;
+using keymaster.Extensions;
+using keymaster.Infrastructure.Audit;
 using keymaster.Repositories.Users.Dtos;
 
 namespace keymaster.ViewModels.Users;
@@ -11,7 +14,7 @@ public static class UsersViewModelMapper
             Id = x.Id,
             UserName = x.UserName,
             DisplayName = x.DisplayName,
-            IsAdmin = x.IsAdmin,
+            Role = x.Role,
             IsActive = x.IsActive,
             LastLoginAt = x.LastLoginAt,
             IsCurrentUser = x.Id == currentUserId
@@ -23,22 +26,23 @@ public static class UsersViewModelMapper
         UserName = model.UserName,
         DisplayName = model.DisplayName,
         Password = model.Password,
-        IsAdmin = model.IsAdmin
+        Role = model.Role
     };
 
-    public static EditUsersViewModel ToEditUsersViewModel(this UserDto user) => new()
+    public static EditUsersViewModel ToEditUsersViewModel(this UserDto user, Guid? currentUserId) => new()
     {
         Id = user.Id,
         UserName = user.UserName,
         DisplayName = user.DisplayName,
-        IsAdmin = user.IsAdmin,
-        IsActive = user.IsActive
+        Role = user.Role,
+        IsActive = user.IsActive,
+        IsCurrentUser = user.Id == currentUserId
     };
 
     public static UpdateUserDto ToUpdateUserDto(this EditUsersViewModel model) => new()
     {
         DisplayName = model.DisplayName,
-        IsAdmin = model.IsAdmin,
+        Role = model.Role,
         IsActive = model.IsActive
     };
 
@@ -46,5 +50,50 @@ public static class UsersViewModelMapper
     {
         Id = user.Id,
         UserName = user.UserName
+    };
+
+    // Revisionsloggen: linjerne bygges ud fra det, der faktisk er gemt (UserDto før og efter).
+
+    public static AuditRecord ToCreatedAuditRecord(this UserDto user) => new()
+    {
+        Action = AuditActions.UserCreated,
+        TargetType = AuditTargets.User,
+        TargetId = user.Id.ToString(),
+        TargetName = user.UserName,
+        Changes = AuditChanges.Values(
+            ("Visningsnavn", user.DisplayName),
+            ("Rolle", user.Role.GetDisplayName()),
+            ("Aktiv", AuditChanges.YesNo(user.IsActive)))
+    };
+
+    public static AuditRecord ToUpdatedAuditRecord(this UserDto before, UserDto after) => new()
+    {
+        Action = AuditActions.UserUpdated,
+        TargetType = AuditTargets.User,
+        TargetId = after.Id.ToString(),
+        TargetName = after.UserName,
+        Changes = AuditChanges.Describe(
+            ("Visningsnavn", before.DisplayName, after.DisplayName),
+            ("Rolle", before.Role.GetDisplayName(), after.Role.GetDisplayName()),
+            ("Aktiv", AuditChanges.YesNo(before.IsActive), AuditChanges.YesNo(after.IsActive)))
+    };
+
+    public static AuditRecord ToPasswordResetAuditRecord(this UserDto user) => new()
+    {
+        Action = AuditActions.UserPasswordReset,
+        TargetType = AuditTargets.User,
+        TargetId = user.Id.ToString(),
+        TargetName = user.UserName
+    };
+
+    public static AuditRecord ToDeletedAuditRecord(this UserDto user, AuditResult result, string? reason = null) => new()
+    {
+        Action = AuditActions.UserDeleted,
+        Result = result,
+        TargetType = AuditTargets.User,
+        TargetId = user.Id.ToString(),
+        TargetName = user.UserName,
+        Reason = reason,
+        Changes = result == AuditResult.Success ? AuditChanges.Values(("Rolle", user.Role.GetDisplayName())) : null
     };
 }

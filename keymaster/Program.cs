@@ -1,10 +1,15 @@
 using keymaster.BgWorkers;
 using keymaster.Data;
+using keymaster.Data.Models;
 using keymaster.Data.Seeds;
+using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.ErrorHandling;
 using keymaster.Infrastructure.Logging;
+using keymaster.Infrastructure.Security;
 using keymaster.Infrastructure.Time;
+using keymaster.Repositories.AuditEntries;
+using keymaster.Repositories.AuditEntries.Interfaces;
 using keymaster.Repositories.Health;
 using keymaster.Repositories.Health.Interfaces;
 using keymaster.Repositories.Logs;
@@ -16,12 +21,17 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Events;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Kestrel skal ikke fortælle, hvilken server der svarer.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // Serilog og log-database (logging.md)
 var logDatabaseSettings = new LogDatabaseSettings(builder.Environment.ContentRootPath);
@@ -32,6 +42,7 @@ builder.Host.UseSerilog((_, _, loggerConfiguration) => loggerConfiguration
     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
     .Enrich.FromLogContext()
+    .Enrich.With<RedactingEnricher>()   // Secrets i log-værdier redigeres, før de skrives (SecretRedactor).
     .WriteTo.Console()
     .WriteTo.SQLite(
         sqliteDbPath: logDatabaseSettings.DatabasePath,
@@ -42,7 +53,23 @@ builder.Host.UseSerilog((_, _, loggerConfiguration) => loggerConfiguration
 
 // Views i views/ (små bogstaver) og anti-forgery på alle formularer (views.md)
 builder.Services.AddControllersWithViews(options =>
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+
+    // Danske beskeder, når en værdi ikke kan bindes (fx en ukendt rolle), i stedet for .NET's engelske standardtekster.
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetAttemptedValueIsInvalidAccessor((value, field) => $"Værdien '{value}' er ikke gyldig for {field}.");
+    messages.SetUnknownValueIsInvalidAccessor(field => $"Værdien er ikke gyldig for {field}.");
+    messages.SetValueIsInvalidAccessor(value => $"Værdien '{value}' er ikke gyldig.");
+    messages.SetValueMustBeANumberAccessor(field => $"{field} skal være et tal.");
+    messages.SetValueMustNotBeNullAccessor(value => $"Værdien '{value}' er ikke gyldig.");
+    messages.SetMissingBindRequiredValueAccessor(field => $"{field} mangler.");
+    messages.SetMissingKeyOrValueAccessor(() => "En værdi mangler.");
+    messages.SetMissingRequestBodyRequiredValueAccessor(() => "Formularen er tom.");
+    messages.SetNonPropertyAttemptedValueIsInvalidAccessor(value => $"Værdien '{value}' er ikke gyldig.");
+    messages.SetNonPropertyUnknownValueIsInvalidAccessor(() => "Værdien er ikke gyldig.");
+    messages.SetNonPropertyValueMustBeANumberAccessor(() => "Feltet skal være et tal.");
+});
 builder.Services.Configure<RazorViewEngineOptions>(options =>
 {
     options.ViewLocationFormats.Clear();
@@ -54,6 +81,37 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddHttpClient();
+builder.Services.AddHttpContextAccessor();
+
+// Login-begrænsning (infrastructure/Security): pr. IP-adresse med rate limiteren og pr. brugernavn med LoginThrottle.
+var loginRateLimit = LoginRateLimitSettings.From(builder.Configuration);
+builder.Services.AddSingleton(loginRateLimit);
+builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddRateLimiter(options =>
+{
+    // Tomt 429-svar: statussiden viser "For mange forsøg".
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(LoginRateLimitSettings.PolicyName, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "ukendt",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = loginRateLimit.PerIpPermitLimit,
+                Window = TimeSpan.FromSeconds(loginRateLimit.PerIpWindowSeconds),
+                QueueLimit = 0
+            }));
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+        }
+
+        context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("LoginRateLimit")
+            .LogWarning("Login rate limit per IP address reached");
+        return ValueTask.CompletedTask;
+    };
+});
 
 // Tid: forretningslogik bruger TimeProvider, så testene kan styre tiden.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -92,14 +150,21 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .Build();
 
-    options.AddPolicy(AuthorizationPolicies.AdminOnly, policy =>
-        policy.RequireRole(UserClaimTypes.AdminRole));
+    // Rollerne pr. policy står i AuthorizationPolicies.Roles. Fallback-policyen (logget ind) er Læseadgang.
+    foreach (var (policyName, roles) in AuthorizationPolicies.Roles)
+    {
+        options.AddPolicy(policyName, policy => policy.RequireRole(roles));
+    }
 });
 
 // Repositories
 builder.Services.AddScoped<ILogRepository, LogRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IHealthRepository, HealthRepository>();
+builder.Services.AddScoped<IAuditEntryRepository, AuditEntryRepository>();
+
+// Revisionsloggen (infrastructure/Audit): tværgående som ILogger
+builder.Services.AddScoped<IAuditTrail, AuditTrail>();
 
 // Managers
 
@@ -128,10 +193,13 @@ await using (var scope = app.Services.CreateAsyncScope())
             UserName = initialAdminUserName,
             DisplayName = initialAdminUserName,
             Password = initialAdminPassword,
-            IsAdmin = true
+            Role = UserRole.Administrator
         });
     }
 }
+
+// Sikkerhedsheaders på alle svar, også fejl- og statussider (infrastructure/Security)
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 // Websider får fejlsiden. GlobalExceptionHandler logger, så middlewaren skal ikke logge en gang til.
 app.UseExceptionHandler(new ExceptionHandlerOptions
@@ -143,8 +211,14 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 // Tomme 4xx/5xx-svar viser statussiden
 app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

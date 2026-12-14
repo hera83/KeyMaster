@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using keymaster.Data.Models;
 
 namespace keymaster.ViewModels.Users;
 
@@ -14,9 +15,14 @@ public class EditUsersViewModel
     [Display(Name = "Visningsnavn")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [Display(Name = "Administrator")]
-    public bool IsAdmin { get; set; }
+    [Required(ErrorMessage = "Vælg en rolle.")]
+    [EnumDataType(typeof(UserRole), ErrorMessage = "Vælg en rolle.")]
+    [Display(Name = "Rolle")]
+    public UserRole Role { get; set; }
 
     [Display(Name = "Aktiv")]
     public bool IsActive { get; set; }
+
+    /// <summary>Den indloggede brugers egen konto: rollen og aktiv-status kan ikke ændres. Fyldes i controlleren.</summary>
+    public bool IsCurrentUser { get; set; }
 }

@@ -17,6 +17,7 @@ public static class NavigationMenu
         new("Drift", []),
         new("System",
         [
+            new("Revisionslog", "Audit", "Index", "history", AuthorizationPolicies.AdminOnly, ["Audit"]),
             new("Brugere", "Users", "Index", "users", AuthorizationPolicies.AdminOnly, ["Users"])
         ])
     ];

@@ -12,6 +12,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.UserName).HasMaxLength(100).UseCollation("NOCASE");
         builder.Property(x => x.DisplayName).HasMaxLength(200);
         builder.Property(x => x.PasswordHash).HasMaxLength(500);
+        builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
         builder.HasIndex(x => x.UserName).IsUnique();
     }
 }

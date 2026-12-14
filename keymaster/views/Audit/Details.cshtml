@@ -1,0 +1,28 @@
+@model keymaster.ViewModels.Audit.DetailsAuditViewModel
+@{
+    ViewData["Title"] = "Hændelse i revisionsloggen";
+}
+<km-page-header title="@Model.ActionName" description="Hændelse i revisionsloggen.">
+    <a class="btn" asp-action="Index"><km-icon name="history" />Til revisionsloggen</a>
+</km-page-header>
+
+<section class="card narrow">
+    <div class="kv">
+        <div><small>Tid</small><span><km-time value="@Model.OccurredAt" format="full" /></span></div>
+        <div><small>Resultat</small><span><km-badge tone="@Model.ResultTone">@Model.ResultName</km-badge></span></div>
+        <div><small>Handling</small><span>@Model.ActionName <span class="mono muted">(@Model.ActionCode)</span></span></div>
+        <div><small>Aktør</small><span>@Model.ActorName</span></div>
+        <div><small>Objekt</small><span>@Model.TargetText</span></div>
+        @if (!string.IsNullOrWhiteSpace(Model.TargetId))
+        {
+            <div><small>Objektets id</small><span class="mono">@Model.TargetId</span></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.ServiceText))
+        {
+            <div><small>Service og miljø</small><span>@Model.ServiceText</span></div>
+        }
+        <div><small>Korrelations-id</small><span class="mono">@(Model.CorrelationId ?? "–")</span></div>
+        <div><small>Begrundelse</small><span>@(Model.Reason ?? "–")</span></div>
+        <div><small>Ændringer</small><span>@(Model.Changes ?? "–")</span></div>
+    </div>
+</section>

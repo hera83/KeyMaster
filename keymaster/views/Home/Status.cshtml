@@ -4,6 +4,7 @@
     {
         404 => ("Siden findes ikke", "Siden eller det, du leder efter, findes ikke. Den kan være slettet, eller adressen kan være forkert.", "empty", "search"),
         400 => ("Ugyldig forespørgsel", "Forespørgslen kunne ikke behandles. Gå tilbage, og prøv igen.", "error", "alert"),
+        429 => ("For mange forsøg", "Der har været for mange forsøg på kort tid. Vent et par minutter, og prøv igen.", "denied", "clock"),
         403 => ("Ingen adgang", "Din rolle giver ikke adgang til det her. Kontakt en administrator, hvis du skal bruge det.", "denied", "lock"),
         _ => ("Fejl", "Der opstod en fejl. Prøv igen om lidt.", "error", "alert")
     };

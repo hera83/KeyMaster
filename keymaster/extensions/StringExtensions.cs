@@ -9,4 +9,8 @@ public static class StringExtensions
         var initials = string.Concat(words.Take(2).Select(word => char.ToUpperInvariant(word[0])));
         return initials.Length > 0 ? initials : "?";
     }
+
+    /// <summary>Afkorter til højst maxLength tegn.</summary>
+    public static string Truncate(this string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 }

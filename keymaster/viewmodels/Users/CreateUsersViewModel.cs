@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using keymaster.Data.Models;
 
 namespace keymaster.ViewModels.Users;
 
@@ -20,6 +21,8 @@ public class CreateUsersViewModel
     [Display(Name = "Adgangskode")]
     public string Password { get; set; } = string.Empty;
 
-    [Display(Name = "Administrator")]
-    public bool IsAdmin { get; set; }
+    [Required(ErrorMessage = "Vælg en rolle.")]
+    [EnumDataType(typeof(UserRole), ErrorMessage = "Vælg en rolle.")]
+    [Display(Name = "Rolle")]
+    public UserRole Role { get; set; } = UserRole.ReadOnly;
 }

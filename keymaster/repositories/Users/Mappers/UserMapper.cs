@@ -12,7 +12,7 @@ public static class UserMapper
         UserName = x.UserName,
         DisplayName = x.DisplayName,
         SecurityStamp = x.SecurityStamp,
-        IsAdmin = x.IsAdmin,
+        Role = x.Role,
         IsActive = x.IsActive,
         LastLoginAt = x.LastLoginAt,
         CreatedAt = x.CreatedAt
@@ -27,7 +27,7 @@ public static class UserMapper
         // PasswordHash sættes af repositoriet, som ejer hashingen.
         UserName = dto.UserName.Trim(),
         DisplayName = dto.DisplayName.Trim(),
-        IsAdmin = dto.IsAdmin,
+        Role = dto.Role,
         IsActive = true
     };
 
@@ -36,9 +36,9 @@ public static class UserMapper
         entity.DisplayName = dto.DisplayName.Trim();
 
         // Ny stamp, når rettigheder eller aktiv-status ændres, så ændringen slår igennem med det samme.
-        if (entity.IsAdmin != dto.IsAdmin || entity.IsActive != dto.IsActive)
+        if (entity.Role != dto.Role || entity.IsActive != dto.IsActive)
         {
-            entity.IsAdmin = dto.IsAdmin;
+            entity.Role = dto.Role;
             entity.IsActive = dto.IsActive;
             entity.SecurityStamp = Guid.NewGuid();
         }

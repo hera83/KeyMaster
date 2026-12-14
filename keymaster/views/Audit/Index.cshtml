@@ -1,0 +1,94 @@
+@model keymaster.ViewModels.Audit.IndexAuditViewModel
+@{
+    ViewData["Title"] = "Revisionslog";
+}
+<km-page-header title="Revisionslog" description="Administrative handlinger og login. Uden hemmeligheder og IP-adresser. Loggen kan ikke ændres." />
+
+<section class="card">
+    <km-filter-bar label="Filtrér revisionsloggen" class="labeled">
+        <div class="toolbar-field">
+            <label for="audit-text">Søg</label>
+            <input type="search" id="audit-text" name="text" value="@Model.Text" placeholder="Aktør, objekt eller begrundelse" />
+        </div>
+        <div class="toolbar-field">
+            <label for="audit-kind">Handling</label>
+            <select id="audit-kind" name="kind">
+                <option value="">Alle</option>
+                @foreach (var option in Model.KindOptions)
+                {
+                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                }
+            </select>
+        </div>
+        <div class="toolbar-field">
+            <label for="audit-result">Resultat</label>
+            <select id="audit-result" name="result">
+                <option value="">Alle</option>
+                @foreach (var option in Model.ResultOptions)
+                {
+                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                }
+            </select>
+        </div>
+        <div class="toolbar-field">
+            <label for="audit-from">Fra</label>
+            <input type="date" id="audit-from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="toolbar-field">
+            <label for="audit-to">Til og med</label>
+            <input type="date" id="audit-to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="toolbar-actions">
+            <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
+            @if (Model.HasFilter)
+            {
+                <a class="btn" asp-action="Index">Nulstil</a>
+            }
+        </div>
+    </km-filter-bar>
+
+    @if (Model.Items.Count == 0)
+    {
+        <km-state kind="empty" title="@(Model.HasFilter ? "Ingen hændelser passer til filteret" : "Ingen hændelser endnu")" icon="history" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Revisionslog</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Tid</th>
+                        <th scope="col">Handling</th>
+                        <th scope="col">Objekt</th>
+                        <th scope="col">Aktør</th>
+                        <th scope="col">Resultat</th>
+                        <th scope="col" class="actions"><span class="visually-hidden">Detaljer</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.Items)
+                    {
+                        <tr>
+                            <td><km-time value="@entry.OccurredAt" format="full" /></td>
+                            <td>
+                                <span class="strong">@entry.ActionName</span>
+                                @if (!string.IsNullOrWhiteSpace(entry.Reason))
+                                {
+                                    <small class="muted">@entry.Reason</small>
+                                }
+                            </td>
+                            <td>@entry.TargetText</td>
+                            <td>@entry.ActorName</td>
+                            <td><km-badge tone="@entry.ResultTone">@entry.ResultName</km-badge></td>
+                            <td class="actions">
+                                <a class="btn small" asp-action="Details" asp-route-id="@entry.Id">Detaljer<span class="visually-hidden"> for @entry.ActionName</span></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <km-pager page="@Model.Page" page-size="@Model.PageSize" total-count="@Model.TotalCount" />
+    }
+</section>

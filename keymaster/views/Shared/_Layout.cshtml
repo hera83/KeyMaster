@@ -4,7 +4,7 @@
     var title = ViewData["Title"] as string ?? "KeyMaster";
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
     var displayName = User.FindFirst(UserClaimTypes.DisplayName)?.Value ?? User.Identity?.Name ?? string.Empty;
-    var roleName = User.IsInRole(UserClaimTypes.AdminRole) ? "Administrator" : "Bruger";
+    var roleName = UserPrincipalFactory.GetRole(User)?.GetDisplayName() ?? "Ukendt rolle";
     var returnUrl = Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
 }
 <!DOCTYPE html>
