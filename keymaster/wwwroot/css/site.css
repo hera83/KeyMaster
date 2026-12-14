@@ -2032,3 +2032,26 @@ fieldset.form-stack > legend {
 .check-list a.active {
     font-weight: 700;
 }
+
+/* ---------------------------------------------------------------------
+   Dokumentation: OpenAPI-kontrakten (tekst fra servicen vises kun som tekst)
+   --------------------------------------------------------------------- */
+.code.tall {
+    max-height: 560px;
+}
+
+.pre-line {
+    display: block;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.disclosure > summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 4px 0;
+}
+
+.disclosure[open] > summary {
+    margin-bottom: 8px;
+}

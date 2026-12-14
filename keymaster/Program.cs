@@ -1,4 +1,10 @@
 using keymaster.BgWorkers;
+using keymaster.Managers.Documentation;
+using keymaster.Managers.Documentation.Interfaces;
+using keymaster.Repositories.ApiDocuments;
+using keymaster.Repositories.ApiDocuments.Interfaces;
+using keymaster.Services.OpenApiDocs;
+using keymaster.Services.OpenApiDocs.Interfaces;
 using keymaster.Data;
 using keymaster.Data.Models;
 using keymaster.Data.Seeds;
@@ -307,6 +313,7 @@ builder.Services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
 builder.Services.AddScoped<INotificationJobRepository, NotificationJobRepository>();
 builder.Services.AddScoped<INotificationProfileRepository, NotificationProfileRepository>();
 builder.Services.AddScoped<IOutboxEventRepository, OutboxEventRepository>();
+builder.Services.AddScoped<IApiDocumentRepository, ApiDocumentRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -324,6 +331,7 @@ builder.Services.AddScoped<IAlarmManager, AlarmManager>();
 builder.Services.AddScoped<IMailManager, MailManager>();
 builder.Services.AddScoped<INotificationManager, NotificationManager>();
 builder.Services.AddScoped<IDashboardManager, DashboardManager>();
+builder.Services.AddScoped<IDocumentationManager, DocumentationManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
@@ -336,6 +344,8 @@ builder.Services.AddScoped<IMcpMonitorService, McpMonitorService>();
 // Smtp (light uden HTTP, MailKit) sender én mail pr. kald. Forbindelsen og adgangskoden kommer pr. kald fra MailManager, og
 // forbindelsen åbnes gennem OutboundPolicy med formålet Smtp.
 builder.Services.AddScoped<ISmtpService, SmtpService>();
+// OpenApiDocs henter OpenAPI-dokumenter med klienten OutboundClients.Docs. Adressen kommer pr. kald fra DocumentationManager.
+builder.Services.AddScoped<IOpenApiDocsService, OpenApiDocsService>();
 
 // Workers
 // LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra

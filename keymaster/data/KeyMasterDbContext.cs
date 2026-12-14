@@ -37,6 +37,7 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<NotificationJob> NotificationJobs => Set<NotificationJob>();
     public DbSet<NotificationAttempt> NotificationAttempts => Set<NotificationAttempt>();
     public DbSet<NotificationProfile> NotificationProfiles => Set<NotificationProfile>();
+    public DbSet<ApiDocument> ApiDocuments => Set<ApiDocument>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

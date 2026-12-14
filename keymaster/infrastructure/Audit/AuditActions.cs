@@ -73,6 +73,9 @@ public static class AuditActions
     public const string MailTestSent = "mail.test_sent";
     public const string NotificationRuleUpdated = "notification_rule.updated";
 
+    public const string ServiceOpenApiFetched = "service.openapi_fetched";
+    public const string AuditExported = "audit.exported";
+
     private static readonly Dictionary<string, string> Names = new()
     {
         [Login] = "Login",
@@ -132,7 +135,9 @@ public static class AuditActions
         [MailRetried] = "Mail sendt igen",
         [MailCancelled] = "Mail annulleret",
         [MailTestSent] = "Testmail sendt",
-        [NotificationRuleUpdated] = "Mailregler rettet"
+        [NotificationRuleUpdated] = "Mailregler rettet",
+        [ServiceOpenApiFetched] = "OpenAPI-dokument hentet",
+        [AuditExported] = "Revisionslog eksporteret"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

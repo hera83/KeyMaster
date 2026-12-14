@@ -27,6 +27,23 @@ public class McpCatalogSnapshotRepository(KeyMasterDbContext dbContext) : IMcpCa
                 .SetProperty(s => s.LastSeenAt, seenAt)
                 .SetProperty(s => s.SeenCount, s => s.SeenCount + 1), cancellationToken) > 0;
 
+    public async Task<List<McpCatalogSummaryDto>> GetLatestSummariesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken cancellationToken = default)
+    {
+        if (serviceIds.Count == 0)
+        {
+            return [];
+        }
+
+        return (await dbContext.McpCatalogSnapshots.AsNoTracking()
+            .Where(x => serviceIds.Contains(x.ServiceId) &&
+                        !dbContext.McpCatalogSnapshots.Any(n => n.ServiceId == x.ServiceId && n.DiscoveredAt > x.DiscoveredAt))
+            .Select(McpCatalogSnapshotMapper.ToSummaryDtoExpression)
+            .ToListAsync(cancellationToken))
+            .GroupBy(x => x.ServiceId)
+            .Select(x => x.OrderByDescending(s => s.LastSeenAt).First())
+            .ToList();
+    }
+
     public async Task<List<McpCatalogStateDto>> GetLatestStatesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken cancellationToken = default)
     {
         if (serviceIds.Count == 0)

@@ -10,6 +10,7 @@
 |---|---|
 | `AddAsync(CreateAuditEntryDto dto)` | Tilføjer en linje med tidspunktet fra `TimeProvider`. Fritekstfelterne redigeres med `SecretRedactor` og afkortes til kolonnernes længde. |
 | `SearchAsync(SearchAuditEntriesDto search)` | Filter på tekst, handling, resultat, aktør, service og UTC-interval. Nyeste først, højst 200 pr. side. |
+| `ExportAsync(SearchAuditEntriesDto search, int maxRows)` | Samme filter som `SearchAsync` uden paging: nyeste først og højst `maxRows` linjer (loftet `MaxExportRows` er 50.000). `TotalCount` er antallet uden loft, så kalderen kan se, om eksporten er afkortet. Bruges af Eksportér CSV. |
 | `GetByIdAsync(Guid id)` | Én linje, eller `null`. |
 
 ## Faldgruber

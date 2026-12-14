@@ -1,4 +1,5 @@
 using keymaster.Data;
+using keymaster.Data.Models;
 using keymaster.Repositories.AuditEntries.Dtos;
 using keymaster.Repositories.AuditEntries.Interfaces;
 using keymaster.Repositories.AuditEntries.Mappers;
@@ -9,6 +10,9 @@ namespace keymaster.Repositories.AuditEntries;
 public class AuditEntryRepository(KeyMasterDbContext dbContext, TimeProvider timeProvider) : IAuditEntryRepository
 {
     public const int MaxPageSize = 200;
+
+    /// <summary>Det største antal linjer i én eksport.</summary>
+    public const int MaxExportRows = 50_000;
 
     public async Task<AuditEntryDto> AddAsync(CreateAuditEntryDto dto, CancellationToken cancellationToken = default)
     {
@@ -23,7 +27,42 @@ public class AuditEntryRepository(KeyMasterDbContext dbContext, TimeProvider tim
         var page = Math.Max(1, search.Page);
         var pageSize = Math.Clamp(search.PageSize, 1, MaxPageSize);
 
-        var query = dbContext.AuditEntries.AsNoTracking();
+        var query = Filter(dbContext.AuditEntries.AsNoTracking(), search);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(x => x.OccurredAt)
+            .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(AuditEntryMapper.ToDtoExpression)
+            .ToListAsync(cancellationToken);
+
+        return new AuditEntrySearchResultDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
+    }
+
+    public async Task<AuditEntrySearchResultDto> ExportAsync(SearchAuditEntriesDto search, int maxRows, CancellationToken cancellationToken = default)
+    {
+        var take = Math.Clamp(maxRows, 1, MaxExportRows);
+        var query = Filter(dbContext.AuditEntries.AsNoTracking(), search);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(x => x.OccurredAt)
+            .ThenByDescending(x => x.Id)
+            .Take(take)
+            .Select(AuditEntryMapper.ToDtoExpression)
+            .ToListAsync(cancellationToken);
+
+        return new AuditEntrySearchResultDto { Items = items, TotalCount = totalCount, Page = 1, PageSize = take };
+    }
+
+    public Task<AuditEntryDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        dbContext.AuditEntries.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(AuditEntryMapper.ToDtoExpression)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static IQueryable<AuditEntry> Filter(IQueryable<AuditEntry> query, SearchAuditEntriesDto search)
+    {
         if (!string.IsNullOrWhiteSpace(search.Text))
         {
             var pattern = "%" + EscapeLike(search.Text.Trim()) + "%";
@@ -61,23 +100,8 @@ public class AuditEntryRepository(KeyMasterDbContext dbContext, TimeProvider tim
             query = query.Where(x => x.OccurredAt < search.ToUtc);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(x => x.OccurredAt)
-            .ThenByDescending(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(AuditEntryMapper.ToDtoExpression)
-            .ToListAsync(cancellationToken);
-
-        return new AuditEntrySearchResultDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
+        return query;
     }
-
-    public Task<AuditEntryDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        dbContext.AuditEntries.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(AuditEntryMapper.ToDtoExpression)
-            .FirstOrDefaultAsync(cancellationToken);
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");

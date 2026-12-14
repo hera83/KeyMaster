@@ -15,4 +15,5 @@ public static class AuditTargets
     public const string EmailTemplate = "E-mailskabelon";
     public const string Mail = "Mail";
     public const string NotificationRule = "Mailregler";
+    public const string AuditLog = "Revisionslog";
 }

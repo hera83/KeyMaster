@@ -2,7 +2,10 @@
 @{
     ViewData["Title"] = "Revisionslog";
 }
-<km-page-header title="Revisionslog" description="Administrative handlinger og login. Uden hemmeligheder og IP-adresser. Loggen kan ikke ændres." />
+<km-page-header title="Revisionslog" description="Administrative handlinger og login. Uden hemmeligheder og IP-adresser. Loggen kan ikke ændres.">
+    <a class="btn" asp-action="Export" asp-route-text="@Model.Text" asp-route-kind="@Model.Kind" asp-route-result="@Model.Result"
+       asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"><km-icon name="download" />Eksportér CSV</a>
+</km-page-header>
 
 <section class="card">
     <km-filter-bar label="Filtrér revisionsloggen" class="labeled">

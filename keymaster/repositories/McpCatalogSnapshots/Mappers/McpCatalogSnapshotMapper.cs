@@ -24,6 +24,20 @@ public static class McpCatalogSnapshotMapper
         CatalogJson = x.CatalogJson
     };
 
+    public static readonly Expression<Func<McpCatalogSnapshot, McpCatalogSummaryDto>> ToSummaryDtoExpression = x => new McpCatalogSummaryDto
+    {
+        ServiceId = x.ServiceId,
+        DiscoveredAt = x.DiscoveredAt,
+        LastSeenAt = x.LastSeenAt,
+        Hash = x.Hash,
+        ToolCount = x.ToolCount,
+        PromptCount = x.PromptCount,
+        ResourceCount = x.ResourceCount,
+        ProtocolVersion = x.ProtocolVersion,
+        ServerName = x.ServerName,
+        ServerVersion = x.ServerVersion
+    };
+
     public static readonly Expression<Func<McpCatalogChange, McpCatalogChangeDto>> ToChangeDtoExpression = x => new McpCatalogChangeDto
     {
         Id = x.Id,

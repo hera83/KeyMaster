@@ -1,0 +1,97 @@
+@model keymaster.ViewModels.Documentation.IndexDocumentationViewModel
+@{
+    ViewData["Title"] = "Dokumentation";
+}
+<km-page-header title="Dokumentation" description="Servicekontrakter: OpenAPI, MCP-kataloger og KeyController." />
+
+@if (!Model.HasAnyAccess)
+{
+    <section class="card">
+        <km-state kind="denied" title="Du har ikke adgang til nogen services" icon="lock">
+            En administrator giver adgang til miljøer eller enkelte services på siden Adgang til services.
+        </km-state>
+    </section>
+}
+else if (Model.Services.Count == 0)
+{
+    <section class="card">
+        <km-state kind="empty" title="Ingen services" icon="inbox">
+            Der er ingen registrerede services, du har adgang til. Arkiverede services vises ikke.
+        </km-state>
+    </section>
+}
+else
+{
+    <km-card title="Registrerede servicekontrakter">
+        <p class="muted small">OpenAPI-dokumenter og MCP-kataloger kommer fra servicerne og vises kun som tekst. Hemmeligheder fjernes, før dokumentet gemmes.</p>
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Servicekontrakter</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Service</th>
+                        <th scope="col">REST / OpenAPI</th>
+                        <th scope="col">MCP</th>
+                        <th scope="col">KeyController</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var service in Model.Services)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-controller="Services" asp-action="Details" asp-route-id="@service.Id">@service.Name</a>
+                                <small class="muted">@service.EnvironmentText@(service.StatusText is null ? "" : $" · {service.StatusText}")</small>
+                            </td>
+                            <td>
+                                @if (!service.HasOpenApiUrl)
+                                {
+                                    <km-badge tone="gray">Ingen adresse</km-badge>
+                                }
+                                else
+                                {
+                                    <a class="btn small" asp-action="OpenApi" asp-route-id="@service.Id"><km-icon name="code" />Kontrakt</a>
+                                    @if (service.HasOpenApiDocument)
+                                    {
+                                        <small class="muted">@service.OpenApiText · hentet <km-time value="@service.OpenApiFetchedAt" /></small>
+                                    }
+                                    else
+                                    {
+                                        <small class="muted">Ikke hentet endnu</small>
+                                    }
+                                    @if (service.OpenApiFailed)
+                                    {
+                                        <km-badge tone="amber" icon="alert">Seneste hentning mislykkedes</km-badge>
+                                    }
+                                }
+                            </td>
+                            <td>
+                                @if (!service.HasMcp)
+                                {
+                                    <km-badge tone="gray">Ingen MCP</km-badge>
+                                }
+                                else
+                                {
+                                    <a class="btn small" asp-controller="Monitoring" asp-action="Mcp" asp-route-id="@service.Id"><km-icon name="settings" />Tool-katalog</a>
+                                    <small class="muted">@(service.McpText is null ? "Kataloget er ikke hentet endnu" : service.McpText)</small>
+                                    @if (service.McpSeenAt is not null)
+                                    {
+                                        <small class="muted">Sidst set <km-time value="@service.McpSeenAt" /></small>
+                                    }
+                                }
+                            </td>
+                            <td>
+                                <a class="btn small" asp-controller="Services" asp-action="KeyController" asp-route-id="@service.Id"><km-icon name="key" />Integration</a>
+                                <small class="muted">@service.ContractText · synkroniseret <km-time value="@service.KeysSyncedAt" fallback="aldrig" /></small>
+                                @if (service.KeysStale)
+                                {
+                                    <km-badge tone="amber" icon="alert">Forældet kopi</km-badge>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </km-card>
+}

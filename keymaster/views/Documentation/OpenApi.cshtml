@@ -1,0 +1,170 @@
+@model keymaster.ViewModels.Documentation.OpenApiDocumentationViewModel
+@{
+    ViewData["Title"] = $"OpenAPI-kontrakt – {Model.ServiceName}";
+}
+<p class="crumbs"><a asp-action="Index">Dokumentation</a> / @Model.ServiceName</p>
+<km-page-header title="OpenAPI-kontrakt" description="@($"{Model.ServiceName} · {Model.EnvironmentText}")">
+    @if (Model.HasDocument)
+    {
+        <a class="btn" asp-action="OpenApiJson" asp-route-id="@Model.ServiceId"><km-icon name="download" />Download JSON</a>
+    }
+    @if (Model.CanRefresh)
+    {
+        <form asp-action="Refresh" asp-route-id="@Model.ServiceId" method="post">
+            <button type="submit" class="btn primary"><km-icon name="refresh" />Hent igen</button>
+        </form>
+    }
+</km-page-header>
+
+<div class="stack">
+    <km-alert tone="info" title="Teksten kommer fra servicen">
+        Dokumentet er hentet fra servicens OpenAPI-adresse og vises kun som tekst. Hemmeligheder fjernes, før det gemmes, og intet i det bliver udført.
+    </km-alert>
+
+    @if (Model.IsArchived)
+    {
+        <km-alert tone="warning" title="Servicen er arkiveret">Dokumentet kan ikke hentes igen.</km-alert>
+    }
+
+    @if (string.IsNullOrWhiteSpace(Model.OpenApiUrl) && !Model.HasDocument)
+    {
+        <section class="card">
+            <km-state kind="not-configured" title="OpenAPI er ikke konfigureret" icon="code">
+                Servicen har ingen OpenAPI-adresse.
+                @if (Model.CanEditService)
+                {
+                    <a asp-controller="Services" asp-action="Edit" asp-route-id="@Model.ServiceId">Tilføj den under Redigér service</a>
+                }
+            </km-state>
+        </section>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(Model.LastError))
+        {
+            <km-alert tone="warning" title="Seneste hentning mislykkedes">
+                <span><km-time value="@Model.LastAttemptAt" />: @Model.LastError</span>
+                @if (Model.HasDocument)
+                {
+                    <span>Det forrige dokument vises.</span>
+                }
+            </km-alert>
+        }
+
+        @if (!Model.HasDocument)
+        {
+            <section class="card">
+                <km-state kind="empty" title="Dokumentet er ikke hentet endnu" icon="inbox">
+                    KeyMaster henter kun dokumentet, når nogen klikker Hent igen.
+                    @if (!Model.CanRefresh)
+                    {
+                        <span>Det kræver rollen Administrator eller API-administrator.</span>
+                    }
+                </km-state>
+            </section>
+        }
+        else
+        {
+            <km-card title="Dokumentet">
+                <div class="kv">
+                    <div><small>Titel</small><span>@(Model.Title ?? "–")</span></div>
+                    <div><small>Version</small><span>@(Model.DocumentVersion ?? "–")</span></div>
+                    <div><small>OpenAPI</small><span>@(Model.SpecVersion ?? "–")</span></div>
+                    <div><small>Operationer</small><span>@Model.OperationCount</span></div>
+                    <div><small>Adresse</small><span class="mono url">@Model.SourceUrl</span></div>
+                    <div><small>Størrelse</small><span>@Model.SizeText</span></div>
+                    <div><small>Hentet</small><span><km-time value="@Model.FetchedAt" fallback="aldrig" /></span></div>
+                    <div><small>Sidst ændret</small><span><km-time value="@Model.ChangedAt" fallback="–" /></span></div>
+                    <div><small>SHA-256</small><span class="mono url">@Model.Hash</span></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Description))
+                    {
+                        <div><small>Beskrivelse</small><span class="pre-line">@Model.Description</span></div>
+                    }
+                </div>
+            </km-card>
+
+            @if (Model.ParseError is not null)
+            {
+                <km-alert tone="warning" title="Dokumentet kan ikke læses som OpenAPI">@Model.ParseError</km-alert>
+            }
+            else
+            {
+                <km-card title="Endpoints">
+                    @if (Model.Operations.Count == 0)
+                    {
+                        <km-state kind="empty" title="Ingen endpoints" icon="inbox">Dokumentet har ingen operationer under paths.</km-state>
+                    }
+                    else
+                    {
+                        <div class="table-wrap">
+                            <table>
+                                <caption class="visually-hidden">Endpoints i OpenAPI-dokumentet</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Metode</th>
+                                        <th scope="col">Sti</th>
+                                        <th scope="col">Beskrivelse</th>
+                                        <th scope="col">Adgang</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var operation in Model.Operations)
+                                    {
+                                        <tr>
+                                            <td><km-badge tone="@operation.MethodTone">@operation.Method</km-badge></td>
+                                            <td>
+                                                <span class="mono url">@operation.Path</span>
+                                                @if (operation.Deprecated)
+                                                {
+                                                    <km-badge tone="gray">Udgået</km-badge>
+                                                }
+                                                @if (operation.TagsText is not null)
+                                                {
+                                                    <small class="muted">@operation.TagsText</small>
+                                                }
+                                            </td>
+                                            <td class="small">
+                                                @if (!string.IsNullOrWhiteSpace(operation.Summary))
+                                                {
+                                                    <strong class="pre-line">@operation.Summary</strong>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(operation.Description))
+                                                {
+                                                    <span class="pre-line">@operation.Description</span>
+                                                }
+                                                @if (operation.OperationId is not null)
+                                                {
+                                                    <small class="muted mono">@operation.OperationId</small>
+                                                }
+                                                @if (string.IsNullOrWhiteSpace(operation.Summary) && string.IsNullOrWhiteSpace(operation.Description) && operation.OperationId is null)
+                                                {
+                                                    <span class="muted">–</span>
+                                                }
+                                            </td>
+                                            <td class="small">@(operation.Access ?? "–")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (Model.OperationCount > Model.Operations.Count)
+                        {
+                            <p class="footnote">Viser de første @Model.Operations.Count af @Model.OperationCount operationer. Hele dokumentet kan hentes med Download JSON.</p>
+                        }
+                    }
+                </km-card>
+            }
+
+            <km-card title="JSON">
+                <details class="disclosure">
+                    <summary>Vis dokumentet som JSON</summary>
+                    <pre class="code tall">@Model.JsonText</pre>
+                    @if (Model.JsonTruncated)
+                    {
+                        <p class="footnote">Dokumentet er afkortet her. Hele dokumentet kan hentes med Download JSON.</p>
+                    }
+                </details>
+            </km-card>
+        }
+    }
+</div>

@@ -17,6 +17,9 @@ public interface IMcpCatalogSnapshotRepository
     /// <summary>Det seneste katalog pr. service (uden indhold) med dets ændringer med alvoren Advarsel. Bruges af alarmerne.</summary>
     Task<List<McpCatalogStateDto>> GetLatestStatesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken cancellationToken = default);
 
+    /// <summary>Det seneste katalog pr. service uden indhold (antal, server og tidspunkter). Bruges af dokumentationen.</summary>
+    Task<List<McpCatalogSummaryDto>> GetLatestSummariesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken cancellationToken = default);
+
     /// <summary>Servicens ændringer, nyeste først.</summary>
     Task<List<McpCatalogChangeDto>> GetChangesAsync(Guid serviceId, int take, CancellationToken cancellationToken = default);
 

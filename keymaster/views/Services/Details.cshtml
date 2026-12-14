@@ -95,7 +95,7 @@
                 <div><small>Ansvarlig</small><span>@(Model.OwnerName ?? "–")</span></div>
                 <div><small>Ansvarligs e-mail</small><span>@(Model.OwnerEmail ?? "–")</span></div>
                 <div><small>Base-URL</small><span class="mono url">@(Model.BaseUrl ?? "–")</span></div>
-                <div><small>OpenAPI-dokument</small><span class="mono url">@(Model.OpenApiUrl ?? "–")</span></div>
+                <div><small>OpenAPI-dokument</small><span><span class="mono url">@(Model.OpenApiUrl ?? "–")</span>@if (Model.OpenApiUrl is not null) { <a asp-controller="Documentation" asp-action="OpenApi" asp-route-id="@header.Id"> Se kontrakten</a> }</span></div>
                 <div><small>Registreret</small><span><km-time value="@Model.CreatedAt" /></span></div>
                 <div><small>Sidst ændret</small><span><km-time value="@Model.UpdatedAt" /></span></div>
             </div>
