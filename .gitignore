@@ -1,0 +1,55 @@
+# Basis-.gitignore til løsninger fra template'en. Udvid den efter behov.
+# Kun det endelige produkt kommer i git: produktionskoden og det, der skal til for at bygge, køre og deploye den.
+# Instrukser, planer, manualer, tests og værktøjer er lokale. Reglerne står i .claude/gitignore.md.
+# Fjern eller svæk aldrig en regel uden at spørge først.
+
+# Lokalt: alle mapper, der starter med punktum, i alle dybder. Ingen undtagelser.
+# .claude/ (instrukser), .project/ (planer), .manuals/ (manualer), .tests/ (testprojekter og testværktøjer),
+# .vs/, .vscode/, .idea/, .config/, .github/ …
+.*/
+
+# AI-instrukser i roden og i hvert projekt
+CLAUDE.md
+
+# Sikkerhedsnet: testprojekter og testfiler, der ved en fejl ligger uden for .tests/
+*.[Tt]ests/
+*.http
+[Tt]est[Rr]esults/
+
+# Build-output
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Pp]ublish/
+*.dll
+*.pdb
+
+# Secrets
+appsettings.Development.json
+.env
+.env.*
+!.env.example
+
+# Data, som appen skriver under kørsel. Kun .gitkeep committes, så mapperne findes efter git clone.
+**/app_dbs/**
+!**/app_dbs/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+
+**/app_files/**
+!**/app_files/**/
+!**/app_files/**/.gitkeep
+
+# Lokal støj fra IDE, OS, logs og NuGet
+*.user
+*.suo
+*.userprefs
+*.log
+*.nupkg
+*.snupkg
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
