@@ -109,17 +109,28 @@ using keymaster.Services.Smtp;
 using keymaster.Services.Smtp.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 using System.Threading.RateLimiting;
 
-var builder = WebApplication.CreateBuilder(args);
+// Som Windows-tjeneste er arbejdsmappen System32. Content root er så programmappen, så app_dbs/ og app_files/ ligger dér.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+});
+
+// Kører som Windows-tjeneste, når tjenesteadministratoren starter programmet (sc.exe create), og gør ellers ingenting.
+builder.Host.UseWindowsService();
 
 // Kestrel skal ikke fortælle, hvilken server der svarer.
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
@@ -169,6 +180,25 @@ builder.Services.Configure<RazorViewEngineOptions>(options =>
     options.ViewLocationFormats.Add("/views/Shared/{0}" + RazorViewEngine.ViewExtension);
 });
 
+// Alle KeyMasters cookies er HttpOnly og har SameSite. Login-cookierne er altid Secure uden for Development.
+// Anti-forgery og TempData får egne navne og er Secure over https (standarden er aldrig Secure). Always ville give en fejlside
+// i stedet for login-siden over http, fordi anti-forgery så kaster (sikkerhedsreview i step 18).
+var cookieSecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "keymaster.af";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+});
+builder.Services.Configure<CookieTempDataProviderOptions>(options =>
+{
+    options.Cookie.Name = "keymaster.tempdata";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+});
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -179,6 +209,18 @@ builder.Services.AddSingleton<SystemSettingsProvider>();
 // Secret store (infrastructure/Secrets): AES-256-GCM med nøglen fra SecretStore:EncryptionKey. Appen starter ikke uden en gyldig nøgle.
 builder.Services.AddSingleton(SecretKeyRing.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<SecretProtector>();
+
+// Data Protection-nøglerne (login-cookien, mellemtrinnet og anti-forgery) gemmes i app_dbs/dataprotection-keys, så login overlever
+// en genstart og en IIS-genbrug, også uden brugerprofil, og deles af instanser med samme content root. De krypteres med secret store
+// (SecretStoreXmlEncryptor), så en kopi af mappen ikke kan bruges uden SecretStore:EncryptionKey (sikkerhedsreview i step 18).
+var dataProtectionKeys = Path.Combine(builder.Environment.ContentRootPath, "app_dbs", "dataprotection-keys");
+Directory.CreateDirectory(dataProtectionKeys);
+builder.Services.AddDataProtection()
+    .SetApplicationName("keymaster")
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeys));
+// KeyManagementOptions skrives fuldt ud, fordi IKeyManager også findes i KeyMasters egne managers.
+builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
+    .Configure<SecretProtector>((options, protector) => options.XmlEncryptor = new SecretStoreXmlEncryptor(protector));
 
 // Udgående kald (infrastructure/Outbound): SSRF-beskyttelse og én HttpClient pr. formål (OutboundClients).
 // Kald til services går altid gennem disse klienter og aldrig gennem en almindelig HttpClient.
@@ -260,7 +302,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = "keymaster.auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = cookieSecurePolicy;
         options.SlidingExpiration = true;
         options.EventsType = typeof(UserCookieEvents);
     })
@@ -271,7 +313,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Path = "/Account";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = cookieSecurePolicy;
         options.ExpireTimeSpan = TwoFactorAuthentication.Lifetime;
         options.SlidingExpiration = false;
     });

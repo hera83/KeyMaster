@@ -2078,3 +2078,16 @@ th.num {
     gap: 6px;
 }
 
+
+/* ---------------------------------------------------------------------
+   Tilgængelighed (step 18): links i løbende tekst understreges, så de kan
+   skelnes uden farve (WCAG 1.4.1). Knapper, menuer og faner er ikke med.
+   --------------------------------------------------------------------- */
+.crumbs a,
+.footnote a,
+.notice a,
+main p > a:not(.btn),
+main li > a:not(.btn) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
