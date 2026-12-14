@@ -13,10 +13,11 @@ public static class ThemePreference
 
     public static bool IsValid(string? value) => value is not null && All.Contains(value);
 
-    public static string FromRequest(HttpRequest request)
+    /// <summary>Temaet fra cookien, ellers standardtemaet fra Administration → Generelt (ellers system).</summary>
+    public static string FromRequest(HttpRequest request, string? defaultTheme = null)
     {
         var value = request.Cookies[CookieName];
-        return IsValid(value) ? value! : System;
+        return IsValid(value) ? value! : IsValid(defaultTheme) ? defaultTheme! : System;
     }
 
     public static string DisplayName(string theme) => theme switch

@@ -1,8 +1,11 @@
+using keymaster.Infrastructure.Settings;
+
 namespace keymaster.Infrastructure.Workers;
 
 /// <summary>
-/// Mailkøen: KeyMaster:BaseUrl (KeyMasters egen adresse til links i mails, tom: ingen links) og Mail:BatchSize (mails pr.
-/// tik, standard 20, 1-200) og de faste værdier: tik, lease, timeout og antal forsøg.
+/// Mailkøen: Mail:BatchSize (mails pr. tik, standard 20, 1-200) og Notifications:ExpiryIntervalSeconds fra konfigurationen,
+/// KeyMasters adresse til links og instansnavnet fra systemindstillingerne (Administration → Generelt, læses ved hvert kald)
+/// og de faste værdier: tik, lease, timeout og antal forsøg.
 /// </summary>
 public class MailSettings
 {
@@ -21,17 +24,9 @@ public class MailSettings
     /// <summary>Timeout for hele afsendelsen af én mail (forbindelse, TLS, login og DATA).</summary>
     public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>KeyMasters adresse uden / til sidst, fx https://keymaster.example.com, eller null.</summary>
-    public string? BaseUrl { get; init; }
-
-    public int BatchSize { get; init; } = DefaultBatchSize;
-
     public const int DefaultExpiryIntervalSeconds = 600;
     public const int MinExpiryIntervalSeconds = 60;
     public const int MaxExpiryIntervalSeconds = 86400;
-
-    /// <summary>Hvor ofte påmindelserne om udløb planlægges (Notifications:ExpiryIntervalSeconds, standard 10 minutter).</summary>
-    public TimeSpan ExpiryInterval { get; init; } = TimeSpan.FromSeconds(DefaultExpiryIntervalSeconds);
 
     /// <summary>Hvor ofte outboxen (hændelser og nøglehændelser) gøres til mails.</summary>
     public static readonly TimeSpan OutboxTick = TimeSpan.FromSeconds(10);
@@ -39,22 +34,31 @@ public class MailSettings
     /// <summary>Hændelser i outboxen pr. gennemløb.</summary>
     public const int OutboxBatchSize = 50;
 
-    public static MailSettings From(IConfiguration configuration)
+    private readonly SystemSettingsProvider settings;
+
+    public MailSettings(IConfiguration configuration, SystemSettingsProvider settings)
     {
-        var baseUrl = configuration["KeyMaster:BaseUrl"];
-        var valid = Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) &&
-                    (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
-                    string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
-        return new MailSettings
-        {
-            BaseUrl = valid ? uri!.GetLeftPart(UriPartial.Path).TrimEnd('/') : null,
-            BatchSize = Math.Clamp(configuration.GetValue("Mail:BatchSize", DefaultBatchSize), 1, MaxBatchSize),
-            ExpiryInterval = TimeSpan.FromSeconds(Math.Clamp(
-                configuration.GetValue("Notifications:ExpiryIntervalSeconds", DefaultExpiryIntervalSeconds),
-                MinExpiryIntervalSeconds, MaxExpiryIntervalSeconds))
-        };
+        this.settings = settings;
+        BatchSize = Math.Clamp(configuration.GetValue("Mail:BatchSize", DefaultBatchSize), 1, MaxBatchSize);
+        ExpiryInterval = TimeSpan.FromSeconds(Math.Clamp(
+            configuration.GetValue("Notifications:ExpiryIntervalSeconds", DefaultExpiryIntervalSeconds),
+            MinExpiryIntervalSeconds, MaxExpiryIntervalSeconds));
     }
 
-    /// <summary>Et link til en side i KeyMaster, fx /Alarms/Details/{id}, eller null, når KeyMaster:BaseUrl ikke er sat.</summary>
-    public string? Link(string path) => BaseUrl is null ? null : BaseUrl + "/" + path.TrimStart('/');
+    /// <summary>KeyMasters adresse uden / til sidst, fx https://keymaster.example.com, eller null.</summary>
+    public string? BaseUrl => settings.Current.BaseUrl;
+
+    /// <summary>Instansnavnet, som mails er sendt af (variablen appName).</summary>
+    public string AppName => settings.Current.InstanceName;
+
+    public int BatchSize { get; }
+
+    /// <summary>Hvor ofte påmindelserne om udløb planlægges (Notifications:ExpiryIntervalSeconds, standard 10 minutter).</summary>
+    public TimeSpan ExpiryInterval { get; }
+
+    /// <summary>Klokkeslættet i KeyMasters tidszone, påmindelser om udløb sendes på (standard 08:00).</summary>
+    public TimeOnly ReminderTime => settings.Current.ReminderTime;
+
+    /// <summary>Et link til en side i KeyMaster, fx /Alarms/Details/{id}, eller null, når KeyMasters adresse ikke er sat.</summary>
+    public string? Link(string path) => BaseUrl is { } baseUrl ? baseUrl + "/" + path.TrimStart('/') : null;
 }

@@ -8,6 +8,7 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<User> Users => Set<User>();
     public DbSet<UserRecoveryCode> UserRecoveryCodes => Set<UserRecoveryCode>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<Secret> Secrets => Set<Secret>();
     public DbSet<AllowedDestination> AllowedDestinations => Set<AllowedDestination>();
     public DbSet<Service> Services => Set<Service>();

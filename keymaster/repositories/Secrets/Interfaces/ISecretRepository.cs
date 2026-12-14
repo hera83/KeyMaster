@@ -18,4 +18,14 @@ public interface ISecretRepository
     Task<string?> RevealAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Antal hemmeligheder pr. krypteringsnøgle (den aktuelle først). Til siden Sikkerhed.</summary>
+    Task<List<SecretKeyUsageDto>> GetKeyUsageAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Genkrypterer højst <paramref name="maxRows"/> hemmeligheder, der er krypteret med en tidligere nøgle, med den aktuelle nøgle
+    /// (rotation). Hver række skrives for sig og kun, hvis ciphertexten ikke er ændret imens, så en afbrudt kørsel kan fortsættes.
+    /// Hemmeligheder med en nøgle, der ikke er indlæst, springes over og tælles.
+    /// </summary>
+    Task<SecretReencryptResultDto> ReencryptAsync(int maxRows, CancellationToken cancellationToken = default);
 }

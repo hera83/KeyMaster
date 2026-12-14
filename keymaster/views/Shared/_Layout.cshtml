@@ -1,7 +1,10 @@
 @inject IWebHostEnvironment Environment
+@inject keymaster.Infrastructure.Settings.SystemSettingsProvider SystemSettings
 @{
-    var theme = ThemePreference.FromRequest(Context.Request);
-    var title = ViewData["Title"] as string ?? "KeyMaster";
+    var settings = SystemSettings.Current;
+    var instanceName = settings.InstanceName;
+    var theme = ThemePreference.FromRequest(Context.Request, settings.DefaultTheme);
+    var title = ViewData["Title"] as string ?? instanceName;
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
     var displayName = User.FindFirst(UserClaimTypes.DisplayName)?.Value ?? User.Identity?.Name ?? string.Empty;
     var roleName = UserPrincipalFactory.GetRole(User)?.GetDisplayName() ?? "Ukendt rolle";
@@ -16,7 +19,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>@title – KeyMaster</title>
+    <title>@title – @instanceName</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <script src="~/js/site.js" asp-append-version="true"></script>
@@ -26,7 +29,7 @@
     <body>
         <a class="skip-link" href="#main">Spring til indhold</a>
         <aside class="sidebar" id="sidebar">
-            <a class="brand" asp-controller="Home" asp-action="Index"><km-icon name="key" />KeyMaster</a>
+            <a class="brand" asp-controller="Home" asp-action="Index"><km-icon name="key" />@instanceName</a>
             @await Component.InvokeAsync("Navigation")
             <div class="sidebar-bottom">
                 <p><span class="tag gray plain">Miljø: @Environment.EnvironmentName</span></p>
@@ -98,7 +101,7 @@ else
         <a class="skip-link" href="#main">Spring til indhold</a>
         <main id="main" class="auth-shell" tabindex="-1">
             <div class="auth-box">
-                <div class="brand auth-brand"><km-icon name="key" />KeyMaster</div>
+                <div class="brand auth-brand"><km-icon name="key" />@instanceName</div>
                 <km-flash />
                 @RenderBody()
             </div>

@@ -17,6 +17,7 @@
 | `GetDetailsAsync(Guid id)` | Hændelsen med tidslinje og outbox, eller `null`. |
 | `AcknowledgeAsync(Guid id, NewIncidentEventDto acknowledgement)` | Kvitterer atomisk en åben hændelse og skriver linjen i tidslinjen. `NotOpen`, når den allerede er kvitteret eller løst. |
 | `AddCommentAsync(Guid id, NewIncidentEventDto comment)` | Tilføjer en driftskommentar til tidslinjen. `false`, hvis hændelsen ikke findes. |
+| `DeleteResolvedBeforeAsync(DateTime cutoff, keepSourceRefs)` | Driftshistorik (retention): sletter løste hændelser, der er løst før `cutoff`, med endpoints, tidslinje og behandlede outbox-hændelser. Hændelsen med det højeste nummer beholdes, så numrene aldrig bruges igen, og hændelser med ubehandlede outbox-hændelser eller en `SourceRef` i `keepSourceRefs` (det seneste MCP-katalog) beholdes. Returnerer antallet. |
 
 ## Faldgruber
 - `DedupKey` er `service:{id:N}:{type}` eller `global:{type}`. Indekset er unikt for hændelser, der ikke er løst, så der kan kun være én aktiv hændelse pr. nøgle. Løste hændelser beholder nøglen.

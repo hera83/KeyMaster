@@ -53,7 +53,7 @@ public partial class MonitoringManager(
         var now = Now();
         var services = await serviceRepository.GetManyAsync(serviceIds, cancellationToken);
         var checks = services.SelectMany(service => NewChecks(service, kind =>
-            MonitorRules.FirstRun(now, MonitorDefaults.IntervalSeconds(kind), Random.Shared.NextDouble()))).ToList();
+            MonitorRules.FirstRun(now, settings.DefaultIntervalSeconds(kind), Random.Shared.NextDouble()))).ToList();
         return await checkRepository.AddMissingAsync(checks, cancellationToken);
     }
 
@@ -284,12 +284,12 @@ public partial class MonitoringManager(
         return await checkRepository.GetByServiceAsync(service.Id, cancellationToken);
     }
 
-    private static IEnumerable<NewMonitorCheckDto> NewChecks(ServiceDto service, Func<MonitorCheckKind, DateTime> nextRunAt) =>
+    private IEnumerable<NewMonitorCheckDto> NewChecks(ServiceDto service, Func<MonitorCheckKind, DateTime> nextRunAt) =>
         MonitorDefaults.Kinds.Select(kind =>
         {
             var endpointKind = MonitorDefaults.EndpointKind(kind);
             var endpoint = endpointKind is null ? null : service.Endpoints.FirstOrDefault(x => x.Kind == endpointKind);
-            return MonitorDefaults.Create(service.Id, kind, nextRunAt(kind), endpoint?.TimeoutSeconds, endpoint?.ExpectedStatus);
+            return MonitorDefaults.Create(service.Id, kind, settings.DefaultIntervalSeconds(kind), nextRunAt(kind), endpoint?.TimeoutSeconds, endpoint?.ExpectedStatus);
         });
 
     public async Task BeatAsync(string instance, DateTime startedAt, CancellationToken cancellationToken = default) =>

@@ -116,4 +116,15 @@ public class McpCatalogSnapshotRepository(KeyMasterDbContext dbContext) : IMcpCa
 
     public Task<int> CountChangesSinceAsync(Guid serviceId, DateTime since, CancellationToken cancellationToken = default) =>
         dbContext.McpCatalogChanges.CountAsync(x => x.ServiceId == serviceId && x.DetectedAt >= since, cancellationToken);
+
+    public async Task<List<Guid>> GetLatestSnapshotIdsAsync(CancellationToken cancellationToken = default)
+    {
+        var snapshots = await dbContext.McpCatalogSnapshots.AsNoTracking()
+            .Select(x => new { x.Id, x.ServiceId, x.CreatedAt })
+            .ToListAsync(cancellationToken);
+        return snapshots.GroupBy(x => x.ServiceId).Select(x => x.MaxBy(y => y.CreatedAt)!.Id).ToList();
+    }
+
+    public Task<int> DeleteChangesBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default) =>
+        dbContext.McpCatalogChanges.Where(x => x.DetectedAt < cutoff).ExecuteDeleteAsync(cancellationToken);
 }

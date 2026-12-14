@@ -228,4 +228,21 @@ public class IncidentRepository(KeyMasterDbContext dbContext) : IIncidentReposit
 
         return query;
     }
+
+    // Endpoints, tidslinje og outbox-hændelser slettes med (cascade i databasen).
+    public async Task<int> DeleteResolvedBeforeAsync(DateTime cutoff, IReadOnlyCollection<string> keepSourceRefs, CancellationToken cancellationToken = default)
+    {
+        var highest = await dbContext.Incidents.MaxAsync(x => (int?)x.Number, cancellationToken);
+        if (highest is null)
+        {
+            return 0;
+        }
+
+        var keep = keepSourceRefs.ToList();
+        return await dbContext.Incidents
+            .Where(x => x.Status == IncidentStatus.Resolved && x.ResolvedAt != null && x.ResolvedAt < cutoff && x.Number != highest &&
+                        (x.SourceRef == null || !keep.Contains(x.SourceRef)) &&
+                        !dbContext.OutboxEvents.Any(y => y.IncidentId == x.Id && y.ProcessedAt == null))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
 }

@@ -37,7 +37,6 @@ public class MailManager(
     TimeProvider timeProvider,
     ILogger<MailManager> logger) : IMailManager
 {
-    public const string AppName = MailComposer.AppName;
     public const string Provider = "smtp";
     public const int MaxPasswordLength = 500;
     public const int MaxDedupKeyLength = MailComposer.MaxDedupKeyLength;
@@ -306,7 +305,7 @@ public class MailManager(
         {
             ["recipient"] = valid[0],
             ["sentAt"] = displayTimeZone.Format(now, DisplayTimeZone.FullFormat),
-            ["appName"] = AppName,
+            ["appName"] = mailSettings.AppName,
             ["link"] = mailSettings.Link("/Notifications")
         });
 

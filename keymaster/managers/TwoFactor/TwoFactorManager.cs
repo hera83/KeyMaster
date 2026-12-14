@@ -1,10 +1,16 @@
+using System.Security.Cryptography;
+using System.Text;
+using keymaster.Data.Models;
 using keymaster.Extensions;
+using keymaster.Infrastructure.Audit;
 using keymaster.Infrastructure.Authentication;
+using keymaster.Infrastructure.Settings;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Managers.TwoFactor.Dtos;
 using keymaster.Managers.TwoFactor.Interfaces;
 using keymaster.Repositories.Secrets.Dtos;
 using keymaster.Repositories.Secrets.Interfaces;
+using keymaster.Repositories.SystemSettings.Interfaces;
 using keymaster.Repositories.Users.Dtos;
 using keymaster.Repositories.Users.Interfaces;
 
@@ -16,6 +22,8 @@ namespace keymaster.Managers.TwoFactor;
 public class TwoFactorManager(
     IUserRepository userRepository,
     ISecretRepository secretRepository,
+    ISystemSettingRepository systemSettingRepository,
+    IAuditTrail auditTrail,
     TimeProvider timeProvider) : ITwoFactorManager
 {
     public async Task<UserDto?> GetUserForLoginAsync(Guid userId, Guid securityStamp, CancellationToken cancellationToken = default)
@@ -224,6 +232,45 @@ public class TwoFactorManager(
         var updated = await userRepository.DisableTwoFactorAsync(userId, cancellationToken);
         await DeleteSecretsAsync(twoFactor, cancellationToken);
         return updated;
+    }
+
+    public async Task<EmergencyMfaResetResult> EmergencyResetAsync(string userName, string code, CancellationToken cancellationToken = default)
+    {
+        // Kun et hash af brugernavn og kode gemmes, så samme konfiguration ikke nulstiller igen ved næste genstart.
+        var marker = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(userName.Trim().ToLowerInvariant() + "\n" + code.Trim())));
+        if ((await systemSettingRepository.GetAsync(SystemSettingKeys.EmergencyMfaReset, cancellationToken))?.Value == marker)
+        {
+            return EmergencyMfaResetResult.AlreadyUsed;
+        }
+
+        var user = (await userRepository.GetAllAsync(cancellationToken))
+            .FirstOrDefault(x => string.Equals(x.UserName, userName.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (user is null)
+        {
+            return EmergencyMfaResetResult.UserNotFound;
+        }
+
+        if (user.Role != UserRole.Administrator || !user.IsActive)
+        {
+            return EmergencyMfaResetResult.NotAdministrator;
+        }
+
+        if (!user.TwoFactorEnabled || await DisableAsync(user.Id, cancellationToken) is null)
+        {
+            return EmergencyMfaResetResult.NotEnabled;
+        }
+
+        await systemSettingRepository.SaveAsync(new Dictionary<string, string?> { [SystemSettingKeys.EmergencyMfaReset] = marker }, cancellationToken);
+        await auditTrail.RecordAsync(new AuditRecord
+        {
+            Action = AuditActions.UserMfaEmergencyReset,
+            TargetType = AuditTargets.User,
+            TargetId = user.Id.ToString(),
+            TargetName = user.UserName,
+            Reason = "Nødadgang: totrinsbekræftelsen er nulstillet fra konfigurationen (Security:EmergencyMfaReset) ved opstart. " +
+                     "Brugeren er logget ud og skal tilmelde sig igen ved næste login."
+        }, cancellationToken);
+        return EmergencyMfaResetResult.Reset;
     }
 
     public async Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default)

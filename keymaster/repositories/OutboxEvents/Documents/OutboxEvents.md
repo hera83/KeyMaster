@@ -11,6 +11,7 @@
 | `AddAsync(CreateOutboxEventDto dto)` | Gemmer en nøglehændelse (`KeyRenewed` eller `KeyRevoked`). `false`, når `DedupKey` allerede findes. |
 | `GetPendingAsync(int max)` | De ældste hændelser, der ikke er behandlet, med hændelsens nummer, status, tider og grænseflader og servicens navn, miljø og e-mail. |
 | `MarkProcessedAsync(Guid id, DateTime processedAt, string note)` | Markerer hændelsen som behandlet med en kort note. `false`, hvis den allerede var behandlet. |
+| `DeleteProcessedBeforeAsync(DateTime cutoff)` | Driftshistorik (retention): sletter hændelser, der er behandlet før `cutoff`. Ubehandlede røres aldrig. Returnerer antallet. |
 
 ## Faldgruber
 - Behandlingen er idempotent: mails lægges i kø med en `DedupKey` pr. modtager, så en hændelse, der behandles to gange (fx af to instanser), ikke giver dobbelte mails.

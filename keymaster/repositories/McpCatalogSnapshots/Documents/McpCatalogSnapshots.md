@@ -15,6 +15,8 @@
 | `AddAsync(CreateMcpCatalogSnapshotDto snapshot, Guid? previousSnapshotId, changes)` | Gemmer kataloget og ændringerne i én transaktion og sletter kataloger ud over de seneste 20 for servicen. Uden forrige katalog gemmes ingen ændringer. |
 | `GetChangesAsync(Guid serviceId, int take)` | Ændringerne, nyeste først (højst 500). |
 | `CountChangesSinceAsync(Guid serviceId, DateTime since)` | Antal ændringer siden tidspunktet. |
+| `GetLatestSnapshotIdsAsync()` | Id'et på det seneste katalog pr. service. Retention beholder hændelser, der henviser til dem. |
+| `DeleteChangesBeforeAsync(DateTime cutoff)` | Driftshistorik (retention): sletter ændringer, der er fundet før `cutoff`. Katalogerne røres ikke (de seneste 20 pr. service beholdes af `AddAsync`). Returnerer antallet. |
 
 ## Faldgruber
 - Gem kun kataloger, der blev hentet helt. Et delvist katalog ville give falske "fjernet"-ændringer (A24).

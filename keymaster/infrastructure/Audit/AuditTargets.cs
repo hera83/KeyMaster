@@ -16,4 +16,7 @@ public static class AuditTargets
     public const string Mail = "Mail";
     public const string NotificationRule = "Mailregler";
     public const string AuditLog = "Revisionslog";
+    public const string SystemSettings = "Indstillinger";
+    public const string SecretStore = "Secret store";
+    public const string Retention = "Opbevaringstid";
 }

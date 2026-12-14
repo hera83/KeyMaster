@@ -56,4 +56,10 @@ public interface INotificationJobRepository
 
     /// <summary>Annullerer en mail, der venter (Planlagt, Genforsøg eller Opgivet). InvalidState ellers.</summary>
     Task<NotificationJobChangeResult> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Mailhistorik (retention): sletter færdige mails (Sendt, Fejlet, Opgivet og Annulleret), der er lagt i kø før
+    /// <paramref name="cutoff"/>, med deres forsøg. Mails, der venter eller sendes, slettes aldrig. Returnerer antallet.
+    /// </summary>
+    Task<int> DeleteFinishedBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

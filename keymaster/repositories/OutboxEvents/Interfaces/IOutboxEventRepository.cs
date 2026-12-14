@@ -16,4 +16,7 @@ public interface IOutboxEventRepository
 
     /// <summary>Markerer hændelsen som behandlet med en kort note. False, hvis den allerede var behandlet.</summary>
     Task<bool> MarkProcessedAsync(Guid id, DateTime processedAt, string note, CancellationToken cancellationToken = default);
+
+    /// <summary>Driftshistorik (retention): sletter behandlede hændelser, der er behandlet før <paramref name="cutoff"/>. Returnerer antallet.</summary>
+    Task<int> DeleteProcessedBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

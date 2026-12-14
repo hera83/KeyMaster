@@ -12,4 +12,10 @@ public interface ISyncRunRepository
 
     /// <summary>De seneste synkroniseringer for servicen, nyeste først.</summary>
     Task<List<SyncRunDto>> GetRecentAsync(Guid serviceId, int count, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Driftshistorik (retention): sletter afsluttede synkroniseringer, der er startet før <paramref name="cutoff"/>. Den seneste pr.
+    /// service beholdes altid, fordi alarmcentralen viser dens fejl. Returnerer antallet.
+    /// </summary>
+    Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

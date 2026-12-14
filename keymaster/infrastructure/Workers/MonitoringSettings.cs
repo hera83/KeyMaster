@@ -1,11 +1,23 @@
+using keymaster.Data.Models;
+using keymaster.Infrastructure.Settings;
+
 namespace keymaster.Infrastructure.Workers;
 
 /// <summary>
-/// Overvågningen: Monitoring:MaxParallel (8), Monitoring:BatchSize (50), Monitoring:RawRetentionDays (90) og
-/// Monitoring:AggregateRetentionDays (365). Resten er faste værdier. Grænserne flyttes til siden Indstillinger i step 17.
+/// Overvågningen: Monitoring:MaxParallel (8) og Monitoring:BatchSize (50) fra konfigurationen, retention og standardintervallerne
+/// for nye kontroller fra systemindstillingerne (Administration → Generelt, læses ved hvert kald). Resten er faste værdier.
 /// </summary>
 public class MonitoringSettings
 {
+    private readonly SystemSettingsProvider settings;
+
+    public MonitoringSettings(IConfiguration configuration, SystemSettingsProvider settings)
+    {
+        this.settings = settings;
+        MaxParallel = Math.Clamp(configuration.GetValue("Monitoring:MaxParallel", DefaultMaxParallel), 1, 64);
+        BatchSize = Math.Clamp(configuration.GetValue("Monitoring:BatchSize", DefaultBatchSize), 1, 500);
+    }
+
     public const int DefaultMaxParallel = 8;
     public const int DefaultBatchSize = 50;
     public const int DefaultRawRetentionDays = 90;
@@ -38,18 +50,17 @@ public class MonitoringSettings
     /// <summary>Leasen dækker kontrollens timeout plus dette, så en hængende instans ikke holder kontrollen for evigt.</summary>
     public static readonly TimeSpan LeaseMargin = TimeSpan.FromSeconds(60);
 
-    public int MaxParallel { get; init; } = DefaultMaxParallel;
-    public int BatchSize { get; init; } = DefaultBatchSize;
-    public int RawRetentionDays { get; init; } = DefaultRawRetentionDays;
-    public int AggregateRetentionDays { get; init; } = DefaultAggregateRetentionDays;
+    public int MaxParallel { get; }
+    public int BatchSize { get; }
 
-    public static MonitoringSettings From(IConfiguration configuration) => new()
-    {
-        MaxParallel = Math.Clamp(configuration.GetValue("Monitoring:MaxParallel", DefaultMaxParallel), 1, 64),
-        BatchSize = Math.Clamp(configuration.GetValue("Monitoring:BatchSize", DefaultBatchSize), 1, 500),
-        RawRetentionDays = Math.Clamp(configuration.GetValue("Monitoring:RawRetentionDays", DefaultRawRetentionDays), 1, 3650),
-        AggregateRetentionDays = Math.Clamp(configuration.GetValue("Monitoring:AggregateRetentionDays", DefaultAggregateRetentionDays), 1, 3650)
-    };
+    /// <summary>Rå målinger og timeaggregater gemmes i så mange dage.</summary>
+    public int RawRetentionDays => settings.Current.RawRetentionDays;
+
+    /// <summary>Døgnaggregater gemmes i så mange dage.</summary>
+    public int AggregateRetentionDays => settings.Current.AggregateRetentionDays;
+
+    /// <summary>Intervallet for en ny kontrol af slagsen. Eksisterende kontroller har deres egne Kontrolindstillinger.</summary>
+    public int DefaultIntervalSeconds(MonitorCheckKind kind) => settings.Current.DefaultIntervalSeconds(kind);
 
     /// <summary>True, når hjerteslaget er friskt nok til, at overvågningen kører.</summary>
     public static bool IsAlive(DateTime? beatAt, DateTime now) => beatAt is { } at && now - at <= HeartbeatStaleAfter;

@@ -5,7 +5,7 @@ namespace keymaster.BgWorkers;
 
 /// <summary>
 /// Synkroniserer aktive services' nøgler fra KeyController hvert Sync:IntervalSeconds (standard 3600).
-/// Tjekker hvert minut (eller oftere ved et kortere interval), hvilke services der er forfaldne, og tager højst
+/// Tjekker hvert minut, hvilke services der er forfaldne, og tager højst
 /// <see cref="BatchSize"/> ad gangen. Leasen pr. service sikrer, at to instanser aldrig synkroniserer samme service samtidig.
 /// Registreres kun, når Workers:Enabled er true.
 /// </summary>
@@ -19,9 +19,8 @@ public class KeySyncWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var interval = settings.SyncInterval;
-        var tick = interval < TimeSpan.FromMinutes(1) ? interval : TimeSpan.FromMinutes(1);
-        using var timer = new PeriodicTimer(tick, timeProvider);
+        // Intervallet er mindst 60 sekunder og læses ved hvert tik, så en ændring under Administration → Generelt gælder med det samme.
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), timeProvider);
         try
         {
             do
@@ -30,7 +29,7 @@ public class KeySyncWorker(
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var manager = scope.ServiceProvider.GetRequiredService<IKeySyncManager>();
-                    await manager.SyncDueAsync(interval, BatchSize, stoppingToken);
+                    await manager.SyncDueAsync(settings.SyncInterval, BatchSize, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

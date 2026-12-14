@@ -15,6 +15,7 @@ using keymaster.Infrastructure.Logging;
 using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Secrets;
 using keymaster.Infrastructure.Security;
+using keymaster.Infrastructure.Settings;
 using keymaster.Infrastructure.Time;
 using keymaster.Infrastructure.Workers;
 using keymaster.Managers.Keys;
@@ -88,6 +89,10 @@ using keymaster.Managers.Notifications;
 using keymaster.Managers.Notifications.Interfaces;
 using keymaster.Managers.Dashboard;
 using keymaster.Managers.Dashboard.Interfaces;
+using keymaster.Managers.Retention;
+using keymaster.Managers.Settings;
+using keymaster.Managers.Settings.Interfaces;
+using keymaster.Managers.Retention.Interfaces;
 using keymaster.Repositories.EmailTemplates;
 using keymaster.Repositories.EmailTemplates.Interfaces;
 using keymaster.Repositories.NotificationJobs;
@@ -98,6 +103,8 @@ using keymaster.Repositories.OutboxEvents;
 using keymaster.Repositories.OutboxEvents.Interfaces;
 using keymaster.Repositories.SmtpConfigurations;
 using keymaster.Repositories.SmtpConfigurations.Interfaces;
+using keymaster.Repositories.SystemSettings;
+using keymaster.Repositories.SystemSettings.Interfaces;
 using keymaster.Services.Smtp;
 using keymaster.Services.Smtp.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -107,6 +114,7 @@ using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 using System.Threading.RateLimiting;
@@ -164,6 +172,10 @@ builder.Services.Configure<RazorViewEngineOptions>(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+// Systemindstillinger (infrastructure/Settings): standarder fra appsettings med de gemte værdier fra Administration ovenpå.
+// Singleton med cache. Indstillingerne gælder uden genstart.
+builder.Services.AddSingleton<SystemSettingsProvider>();
+
 // Secret store (infrastructure/Secrets): AES-256-GCM med nøglen fra SecretStore:EncryptionKey. Appen starter ikke uden en gyldig nøgle.
 builder.Services.AddSingleton(SecretKeyRing.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<SecretProtector>();
@@ -171,7 +183,7 @@ builder.Services.AddSingleton<SecretProtector>();
 // Udgående kald (infrastructure/Outbound): SSRF-beskyttelse og én HttpClient pr. formål (OutboundClients).
 // Kald til services går altid gennem disse klienter og aldrig gennem en almindelig HttpClient.
 builder.Services.AddHttpClient();
-builder.Services.AddSingleton(OutboundPolicySettings.From(builder.Configuration));
+builder.Services.AddSingleton<OutboundPolicySettings>();
 builder.Services.AddSingleton<IHostResolver, DnsHostResolver>();
 builder.Services.AddSingleton<OutboundPolicy>();
 builder.Services.AddSingleton<OutboundProbe>();
@@ -222,8 +234,8 @@ builder.Services.AddRateLimiter(options =>
 // Tid: forretningslogik bruger TimeProvider, så testene kan styre tiden.
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Visning af tidspunkter i KeyMaster:TimeZone (standard Europe/Copenhagen). Alt gemmes i UTC.
-builder.Services.AddSingleton<DisplayTimeZone>();
+// Visning af tidspunkter i tidszonen fra Administration → Generelt (standard KeyMaster:TimeZone). Alt gemmes i UTC.
+builder.Services.AddSingleton(sp => new DisplayTimeZone(sp.GetRequiredService<SystemSettingsProvider>()));
 
 // Engangsvisning af rå nøgler efter Opret og Rotér: kun i hukommelsen, bundet til brugeren, i højst 2 minutter.
 builder.Services.AddSingleton<OneTimeSecretStore>();
@@ -234,8 +246,9 @@ appDb.DataSource = Path.Combine(builder.Environment.ContentRootPath, appDb.DataS
 Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
 builder.Services.AddDbContext<KeyMasterDbContext>(options => options.UseSqlite(appDb.ToString()));
 
-// Totrinsbekræftelse og genbekræftelse (Security:RequireMfaForPrivilegedRoles og Security:ReauthenticationMinutes)
-builder.Services.AddSingleton(MfaSettings.From(builder.Configuration));
+// Totrinsbekræftelse og genbekræftelse (Administration → Sikkerhed, standard Security:RequireMfaForPrivilegedRoles og
+// Security:ReauthenticationMinutes)
+builder.Services.AddSingleton<MfaSettings>();
 
 // Authentication (authentication.md): cookie-login og mellemtrin-cookien til login med totrinsbekræftelse
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -248,7 +261,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         options.EventsType = typeof(UserCookieEvents);
     })
@@ -265,6 +277,12 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 builder.Services.AddScoped<UserCookieEvents>();
+
+// Sessionens længde uden aktivitet kommer fra Administration → Sikkerhed (standard Security:SessionHours = 8). Indstillingerne
+// bygges igen, når systemindstillingerne ændres (se app.Services nedenfor).
+builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+    .Configure<SystemSettingsProvider>((options, settings) =>
+        options.ExpireTimeSpan = TimeSpan.FromHours(settings.Current.SessionHours));
 
 builder.Services.AddAuthorization(options =>
 {
@@ -314,6 +332,7 @@ builder.Services.AddScoped<INotificationJobRepository, NotificationJobRepository
 builder.Services.AddScoped<INotificationProfileRepository, NotificationProfileRepository>();
 builder.Services.AddScoped<IOutboxEventRepository, OutboxEventRepository>();
 builder.Services.AddScoped<IApiDocumentRepository, ApiDocumentRepository>();
+builder.Services.AddScoped<ISystemSettingRepository, SystemSettingRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -332,6 +351,8 @@ builder.Services.AddScoped<IMailManager, MailManager>();
 builder.Services.AddScoped<INotificationManager, NotificationManager>();
 builder.Services.AddScoped<IDashboardManager, DashboardManager>();
 builder.Services.AddScoped<IDocumentationManager, DocumentationManager>();
+builder.Services.AddScoped<IRetentionManager, RetentionManager>();
+builder.Services.AddScoped<ISettingsManager, SettingsManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får
@@ -350,12 +371,11 @@ builder.Services.AddScoped<IOpenApiDocsService, OpenApiDocsService>();
 // Workers
 // LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra
 // (testene og en ren web-instans, når en anden instans kører baggrundsjobbene).
-var workerSettings = WorkerSettings.From(builder.Configuration);
-builder.Services.AddSingleton(workerSettings);
-builder.Services.AddSingleton(MonitoringSettings.From(builder.Configuration));
-builder.Services.AddSingleton(MailSettings.From(builder.Configuration));
+builder.Services.AddSingleton<WorkerSettings>();
+builder.Services.AddSingleton<MonitoringSettings>();
+builder.Services.AddSingleton<MailSettings>();
 builder.Services.AddHostedService<LogCleanupWorker>();
-if (workerSettings.Enabled)
+if (WorkerSettings.IsEnabled(builder.Configuration))
 {
     builder.Services.AddHostedService<KeySyncWorker>();
     builder.Services.AddHostedService<MonitorSchedulerWorker>();
@@ -364,6 +384,7 @@ if (workerSettings.Enabled)
     builder.Services.AddHostedService<MailQueueWorker>();
     builder.Services.AddHostedService<ExpirySchedulerWorker>();
     builder.Services.AddHostedService<OutboxDispatcherWorker>();
+    builder.Services.AddHostedService<RetentionWorker>();
 }
 
 var app = builder.Build();
@@ -373,6 +394,24 @@ await using (var scope = app.Services.CreateAsyncScope())
     var dbContext = scope.ServiceProvider.GetRequiredService<KeyMasterDbContext>();
     await dbContext.Database.MigrateAsync();
     await DataSeeder.SeedAsync(dbContext);
+
+    // Nødadgang: Security:EmergencyMfaReset nulstiller en administrators totrinsbekræftelse én gang (twofactor-manageren).
+    // Koden logges aldrig. Fjern indstillingen igen, når administratoren er logget ind.
+    var emergencyUserName = app.Configuration["Security:EmergencyMfaReset:UserName"];
+    var emergencyCode = app.Configuration["Security:EmergencyMfaReset:Code"];
+    if (!string.IsNullOrWhiteSpace(emergencyUserName) && !string.IsNullOrWhiteSpace(emergencyCode))
+    {
+        var emergencyResult = await scope.ServiceProvider.GetRequiredService<ITwoFactorManager>()
+            .EmergencyResetAsync(emergencyUserName, emergencyCode);
+        app.Logger.LogWarning("Security:EmergencyMfaReset for {UserName}: {Result}. Remove the setting when the administrator has signed in.",
+            emergencyUserName, emergencyResult);
+    }
+
+    // Systemindstillingerne læses, når databasen er migreret. Ændres de, bygges login-cookiens indstillinger igen (sessionens længde).
+    var systemSettings = scope.ServiceProvider.GetRequiredService<SystemSettingsProvider>();
+    var cookieOptionsCache = scope.ServiceProvider.GetRequiredService<IOptionsMonitorCache<CookieAuthenticationOptions>>();
+    systemSettings.Changed += () => cookieOptionsCache.TryRemove(CookieAuthenticationDefaults.AuthenticationScheme);
+    await systemSettings.ReloadAsync();
 
     // Første administrator fra Users:InitialAdmin, kun når tabellen Users er tom (cookieauth.md)
     var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();

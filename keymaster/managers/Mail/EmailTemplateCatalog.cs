@@ -11,7 +11,7 @@ public static class EmailTemplateCatalog
 {
     public sealed record Variable(string Name, string Description, string Sample);
 
-    private static readonly Variable AppName = new("appName", "KeyMasters navn", "KeyMaster");
+    private static readonly Variable AppName = new("appName", "KeyMasters navn (instansnavnet under Administration → Generelt)", "KeyMaster");
     private static readonly Variable Link = new("link", "Link til siden i KeyMaster (kræver KeyMaster:BaseUrl)", "https://keymaster.example.com/Alarms/Details/…");
     private static readonly Variable Service = new("service", "Servicens navn", "Ordre-API");
     private static readonly Variable Environment = new("environment", "Servicens miljø", "Produktion");

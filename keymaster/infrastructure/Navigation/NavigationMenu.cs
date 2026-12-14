@@ -28,8 +28,8 @@ public static class NavigationMenu
         [
             new("Revisionslog", "Audit", "Index", "history", AuthorizationPolicies.AdminOnly, ["Audit"]),
             new("Dokumentation", "Documentation", "Index", "book", null, ["Documentation"]),
-            new("Brugere", "Users", "Index", "users", AuthorizationPolicies.AdminOnly, ["Users"]),
-            new("Administration", "AllowedDestinations", "Index", "settings", AuthorizationPolicies.AdminOnly, ["AllowedDestinations", "SmtpSettings"])
+            new("Administration", "Settings", "Index", "settings", AuthorizationPolicies.AdminOnly,
+                ["Settings", "Security", "Users", "SmtpSettings", "AllowedDestinations"])
         ])
     ];
 }

@@ -1,10 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using keymaster.Infrastructure.Settings;
 
 namespace keymaster.Infrastructure.Time;
 
 /// <summary>
 /// Tidszonen, som tidspunkter vises i (KeyMaster:TimeZone, standard Europe/Copenhagen), uanset serverens egen tidszone.
 /// Alle tidspunkter gemmes i UTC. Kun visningen og planlægning på et bestemt klokkeslæt bruger tidszonen.
+/// I appen kommer tidszonen fra systemindstillingerne (Administration → Generelt), så en ændring slår igennem uden genstart.
 /// </summary>
 public class DisplayTimeZone
 {
@@ -14,16 +17,30 @@ public class DisplayTimeZone
     public const string DateTimeFormat = "dd.MM.yyyy HH:mm";
     public const string FullFormat = "dd.MM.yyyy HH:mm:ss";
 
+    private readonly Func<TimeZoneInfo> source;
+    private readonly Func<string> idSource;
+
+    /// <summary>En fast tidszone fra KeyMaster:TimeZone (bruges af tests og rene funktioner). Kaster, når den ikke findes.</summary>
     public DisplayTimeZone(IConfiguration configuration)
     {
         var id = configuration["KeyMaster:TimeZone"];
-        TimeZone = Find(string.IsNullOrWhiteSpace(id) ? DefaultId : id.Trim());
+        var name = string.IsNullOrWhiteSpace(id) ? DefaultId : id.Trim();
+        var zone = Find(name);
+        source = () => zone;
+        idSource = () => name;
     }
 
-    public TimeZoneInfo TimeZone { get; }
+    /// <summary>Tidszonen fra systemindstillingerne. Den læses ved hvert kald, så en ændring gælder med det samme.</summary>
+    public DisplayTimeZone(SystemSettingsProvider settings)
+    {
+        source = () => settings.Current.TimeZone;
+        idSource = () => settings.Current.TimeZoneId;
+    }
+
+    public TimeZoneInfo TimeZone => source();
 
     /// <summary>Navnet, som det står i konfigurationen (IANA), til visning.</summary>
-    public string Id => TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZone.Id, out var iana) ? iana : TimeZone.Id;
+    public string Id => idSource();
 
 
     /// <summary>Omregner et UTC-tidspunkt. Tidspunkter uden Kind (fx fra SQLite) behandles som UTC.</summary>
@@ -59,14 +76,26 @@ public class DisplayTimeZone
         _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
     };
 
-    private static TimeZoneInfo Find(string id)
+    /// <summary>Finder en tidszone ud fra et IANA-navn (eller et Windows-navn). False, når den ikke findes på serveren.</summary>
+    public static bool TryFind(string? id, [NotNullWhen(true)] out TimeZoneInfo? zone)
     {
-        if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone))
+        zone = null;
+        if (string.IsNullOrWhiteSpace(id) || id.Length > 100)
         {
-            return zone;
+            return false;
         }
 
-        if (TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windowsId) && TimeZoneInfo.TryFindSystemTimeZoneById(windowsId, out zone))
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out zone))
+        {
+            return true;
+        }
+
+        return TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windowsId) && TimeZoneInfo.TryFindSystemTimeZoneById(windowsId, out zone);
+    }
+
+    private static TimeZoneInfo Find(string id)
+    {
+        if (TryFind(id, out var zone))
         {
             return zone;
         }

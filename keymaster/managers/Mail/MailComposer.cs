@@ -17,7 +17,6 @@ namespace keymaster.Managers.Mail;
 /// </summary>
 public static class MailComposer
 {
-    public const string AppName = "KeyMaster";
     public const int MaxDedupKeyLength = 160;
 
     /// <summary>Mails til samme modtager med samme DedupKey sendes kun én gang. Modtageren indgår som hash, så nøglen har fast længde.</summary>
@@ -60,7 +59,7 @@ public static class MailComposer
 
         var values = new Dictionary<string, string?>(dto.Values, StringComparer.Ordinal)
         {
-            ["appName"] = AppName,
+            ["appName"] = mailSettings.AppName,
             ["link"] = dto.LinkPath is null ? null : mailSettings.Link(dto.LinkPath)
         };
         var rendered = EmailRenderer.Render(template.Subject, template.Body, values);

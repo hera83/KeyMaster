@@ -1,4 +1,5 @@
 using keymaster.Data;
+using keymaster.Data.Models;
 using keymaster.Repositories.SyncRuns.Dtos;
 using keymaster.Repositories.SyncRuns.Interfaces;
 using keymaster.Repositories.SyncRuns.Mappers;
@@ -38,4 +39,10 @@ public class SyncRunRepository(KeyMasterDbContext dbContext) : ISyncRunRepositor
             .Take(Math.Clamp(count, 1, MaxCount))
             .Select(SyncRunMapper.ToDtoExpression)
             .ToListAsync(cancellationToken);
+
+    public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default) =>
+        dbContext.SyncRuns
+            .Where(x => x.StartedAt < cutoff && x.Outcome != SyncRunOutcome.Running &&
+                        dbContext.SyncRuns.Any(y => y.ServiceId == x.ServiceId && y.StartedAt > x.StartedAt))
+            .ExecuteDeleteAsync(cancellationToken);
 }

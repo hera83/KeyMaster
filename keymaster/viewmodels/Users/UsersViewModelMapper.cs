@@ -22,7 +22,8 @@ public static class UsersViewModelMapper
             IsCurrentUser = x.Id == currentUserId,
             TwoFactorEnabled = x.TwoFactorEnabled,
             TwoFactorRequired = twoFactorRequired(x.Role)
-        }).ToList()
+        }).ToList(),
+        MfaRequiredForPrivilegedRoles = twoFactorRequired(UserRole.Administrator)
     };
 
     public static CreateUserDto ToCreateUserDto(this CreateUsersViewModel model) => new()

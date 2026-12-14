@@ -1,0 +1,113 @@
+@model keymaster.ViewModels.Security.IndexSecurityViewModel
+@{
+    ViewData["Title"] = "Sikkerhed";
+    var status = Model.Status;
+}
+<km-page-header title="Sikkerhed" description="Administration · Sikkerhedskrav, sessioner, udgående kald og systemets tilstand. Ændringer gælder med det samme uden genstart." />
+<partial name="_AdminTabs" />
+
+<div class="grid g2">
+    <div class="stack">
+        <form asp-action="Index" method="post" class="stack" autocomplete="off">
+            <div asp-validation-summary="ModelOnly"></div>
+            <input type="hidden" asp-for="Stamp" />
+            <partial name="_SettingFields" for="Fields" />
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Gem sikkerhedsindstillinger</button>
+                <span class="muted small">Ændringerne skrives i revisionsloggen.</span>
+            </div>
+        </form>
+
+        <km-card title="Sikkerhedskrav">
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th scope="col">Kontrol</th><th scope="col">Mål</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        <tr><td>Master Keys og hemmeligheder</td><td>Krypteret i secret store (AES-256-GCM)</td><td><km-badge tone="green" icon="check">Aktiv</km-badge></td></tr>
+                        <tr>
+                            <td>Totrinsbekræftelse</td>
+                            <td>Påkrævet for Administrator og API-administrator</td>
+                            <td>@if (status.RequireMfa) { <km-badge tone="green" icon="check">Påkrævet</km-badge> } else { <km-badge tone="amber">Ikke påkrævet</km-badge> }</td>
+                        </tr>
+                        <tr><td>Genbekræftelse</td><td>@($"Kritiske handlinger inden for {status.ReauthenticationMinutes} minutter efter login")</td><td><km-badge tone="green" icon="check">Aktiv</km-badge></td></tr>
+                        <tr><td>Session</td><td>@($"Logges ud efter {status.SessionHours} timer uden aktivitet")</td><td><km-badge tone="green" icon="check">Aktiv</km-badge></td></tr>
+                        <tr><td>Nye API-nøgler</td><td>Vises én gang og gemmes aldrig</td><td><km-badge tone="green" icon="check">Aktiv</km-badge></td></tr>
+                        <tr><td>Revisionslog</td><td>Kan kun tilføjes til, uden hemmeligheder</td><td><km-badge tone="green" icon="check">Aktiv</km-badge></td></tr>
+                        <tr>
+                            <td>Udgående kald</td>
+                            <td>@(status.RequireAllowlistForPublicAddresses ? "SSRF-beskyttelse, alle adresser kræver en tilladt destination" : "SSRF-beskyttelse, localhost og private net kræver en tilladt destination")</td>
+                            <td><km-badge tone="green" icon="check">Aktiv</km-badge></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </km-card>
+    </div>
+
+    <div class="stack">
+        <km-card title="Systemets tilstand">
+            <div class="kv">
+                <div><small>Secret store</small><span>@($"Aktuel nøgle {status.CurrentKeyId}. Hemmeligheder: {status.SecretCount}.")</span></div>
+                <div>
+                    <small>Brugerlogin</small>
+                    <span>@($"Administratorer med totrin: {status.AdministratorsWithMfa} af {status.Administrators}. Aktive brugere: {status.ActiveUsers}.")</span>
+                    @if (status.PrivilegedWithoutMfa > 0)
+                    {
+                        <span><km-badge tone="amber">@($"Administratorer og API-administratorer uden totrin: {status.PrivilegedWithoutMfa}")</km-badge></span>
+                    }
+                </div>
+                <div>
+                    <small>Overvågning</small>
+                    <span>@if (status.MonitorRunning) { <km-badge tone="green" icon="check">Kører</km-badge> } else { <km-badge tone="red">Kører ikke</km-badge> }</span>
+                    <span class="muted small">Seneste hjerteslag: <km-time value="@status.MonitorHeartbeatAt" format="full" fallback="aldrig" /></span>
+                </div>
+                <div><small>Udgående kald</small><span>@($"Tilladte destinationer: {status.AllowedDestinations}, heraf med http: {status.AllowedDestinationsWithHttp}.")</span> <a asp-controller="AllowedDestinations" asp-action="Index">Tilladte destinationer</a></div>
+            </div>
+        </km-card>
+
+        <km-card title="Krypteringsnøgler">
+            @if (status.UnknownKeySecrets > 0)
+            {
+                <km-alert tone="danger" title="Hemmeligheder kan ikke læses">@($"Hemmeligheder med en nøgle, der ikke er indlæst: {status.UnknownKeySecrets}. Tilføj nøglen i SecretStore:PreviousEncryptionKeys, og genstart KeyMaster.")</km-alert>
+            }
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th scope="col">Nøgle-id</th><th scope="col">Tilstand</th><th scope="col" class="num">Hemmeligheder</th></tr></thead>
+                    <tbody>
+                        @if (status.KeyUsage.Count == 0)
+                        {
+                            <tr><td><code>@status.CurrentKeyId</code></td><td><km-badge tone="green">Aktuel</km-badge></td><td class="num">0</td></tr>
+                        }
+                        @foreach (var key in status.KeyUsage)
+                        {
+                            <tr><td><code>@key.KeyId</code></td><td><km-badge tone="@key.Tone">@key.State</km-badge></td><td class="num">@key.Count</td></tr>
+                        }
+                        @foreach (var previous in status.PreviousKeyIds.Where(x => status.KeyUsage.All(y => y.KeyId != x)))
+                        {
+                            <tr><td><code>@previous</code></td><td><km-badge tone="gray">Tidligere, ikke brugt</km-badge></td><td class="num">0</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted small">Nøgle-id'et er de første 12 tegn af nøglens SHA-256. Selve nøglerne vises aldrig.</p>
+            @if (status.ReencryptableSecrets > 0)
+            {
+                <km-confirm action="@Url.Action("Reencrypt")"
+                            button-text="Genkryptér hemmeligheder" button-icon="key" button-class="btn primary"
+                            title="Genkryptér hemmeligheder"
+                            consequence="@($"Hemmelighederne med en tidligere nøgle ({status.ReencryptableSecrets}) krypteres igen med den aktuelle nøgle {status.CurrentKeyId}. Værdierne ændres ikke, og services mærker intet. Handlingen kan gentages, hvis den bliver afbrudt.")"
+                            confirm-text="Genkryptér" tone="primary" />
+            }
+            <details class="disclosure">
+                <summary>Sådan skiftes krypteringsnøglen</summary>
+                <ol class="small steps-list">
+                    <li>Generér en ny nøgle: 32 tilfældige bytes i base64.</li>
+                    <li>Sæt den nye nøgle i <code>SecretStore:EncryptionKey</code>, og flyt den gamle til <code>SecretStore:PreviousEncryptionKeys</code>.</li>
+                    <li>Genstart KeyMaster. Nye hemmeligheder krypteres med den nye nøgle, og de gamle kan stadig læses.</li>
+                    <li>Klik <strong>Genkryptér hemmeligheder</strong> her.</li>
+                    <li>Fjern den gamle nøgle fra <code>SecretStore:PreviousEncryptionKeys</code>, når tabellen viser 0 hemmeligheder med den, og genstart.</li>
+                </ol>
+            </details>
+        </km-card>
+    </div>
+</div>

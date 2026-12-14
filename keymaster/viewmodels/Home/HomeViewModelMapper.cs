@@ -35,8 +35,9 @@ public static class HomeViewModelMapper
 
     public static string NormalizePeriod(string? period) => Periods.Any(x => x.Value == period) ? period! : DefaultPeriod;
 
-    public static int NormalizeWindow(int? window) =>
-        ApiKeysViewModelMapper.NormalizeExpiresWithin(window) ?? DashboardManager.DefaultExpiryWindowDays;
+    /// <summary>Udløbsvinduet fra filteret, ellers standarden fra Administration → Generelt.</summary>
+    public static int NormalizeWindow(int? window, int defaultWindow) =>
+        ApiKeysViewModelMapper.NormalizeExpiresWithin(window) ?? ApiKeysViewModelMapper.NormalizeExpiresWithin(defaultWindow) ?? DashboardManager.DefaultExpiryWindowDays;
 
     public static DashboardQueryDto ToDashboardQueryDto(
         ServiceAccessDto access, ServiceEnvironment? environment, string? group, int window, string period, bool includeMail) => new()

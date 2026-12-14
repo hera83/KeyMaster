@@ -32,4 +32,11 @@ public interface IIncidentRepository
 
     /// <summary>Tilføjer en kommentar til tidslinjen. False, hvis hændelsen ikke findes.</summary>
     Task<bool> AddCommentAsync(Guid id, NewIncidentEventDto comment, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Driftshistorik (retention): sletter løste hændelser, der er løst før <paramref name="cutoff"/>, med endpoints, tidslinje og
+    /// behandlede outbox-hændelser. Hændelsen med det højeste nummer beholdes (så numrene aldrig bruges igen), og hændelser med
+    /// ubehandlede outbox-hændelser eller en <c>SourceRef</c> i <paramref name="keepSourceRefs"/> beholdes. Returnerer antallet.
+    /// </summary>
+    Task<int> DeleteResolvedBeforeAsync(DateTime cutoff, IReadOnlyCollection<string> keepSourceRefs, CancellationToken cancellationToken = default);
 }

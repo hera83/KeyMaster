@@ -12,8 +12,9 @@
 | `SearchAsync(SearchAuditEntriesDto search)` | Filter på tekst, handling, resultat, aktør, service og UTC-interval. Nyeste først, højst 200 pr. side. |
 | `ExportAsync(SearchAuditEntriesDto search, int maxRows)` | Samme filter som `SearchAsync` uden paging: nyeste først og højst `maxRows` linjer (loftet `MaxExportRows` er 50.000). `TotalCount` er antallet uden loft, så kalderen kan se, om eksporten er afkortet. Bruges af Eksportér CSV. |
 | `GetByIdAsync(Guid id)` | Én linje, eller `null`. |
+| `DeleteOlderThanAsync(DateTime cutoff)` | Sletter linjer, der er sket før `cutoff` (retention, `Retention:AuditDays` eller Administration → Generelt). Kun `RetentionManager` kalder den, og den skriver selv antallet i revisionsloggen. |
 
 ## Faldgruber
-- Der er bevidst ingen metoder til at rette eller slette. `KeyMasterDbContext` afviser også ændring og sletning af linjer. Oprydning efter retention kommer i step 17.
+- Der er bevidst ingen metoder til at rette eller slette enkelte linjer. `KeyMasterDbContext` afviser også ændring og sletning af linjer gennem `SaveChangesAsync`. Linjer slettes kun samlet efter opbevaringstiden med `DeleteOlderThanAsync` (mindst 90 dage).
 - Gem aldrig IP-adresser, rå headere, request-bodies eller persondata fra eksterne systemer.
 - `ActorName` ved mislykket login er det brugernavn, der blev skrevet. Det redigeres også, fordi brugere af og til skriver adgangskoden i brugernavnsfeltet.

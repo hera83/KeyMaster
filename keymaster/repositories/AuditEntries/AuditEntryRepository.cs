@@ -61,6 +61,10 @@ public class AuditEntryRepository(KeyMasterDbContext dbContext, TimeProvider tim
             .Select(AuditEntryMapper.ToDtoExpression)
             .FirstOrDefaultAsync(cancellationToken);
 
+    // ExecuteDelete går uden om SaveChangesAsync, som afviser sletning af enkelte linjer. Kun retention må slette.
+    public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default) =>
+        dbContext.AuditEntries.Where(x => x.OccurredAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+
     private static IQueryable<AuditEntry> Filter(IQueryable<AuditEntry> query, SearchAuditEntriesDto search)
     {
         if (!string.IsNullOrWhiteSpace(search.Text))

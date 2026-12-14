@@ -6,7 +6,7 @@ namespace keymaster.Managers.Notifications;
 /// Planen for påmindelser om en nøgles udløb. Rene funktioner uden database, så reglerne kan testes alene.
 /// <para>
 /// Udløbsdatoen er den sidste dato, nøglen virker, i KeyMasters tidszone (<see cref="DisplayTimeZone.ValidThrough"/>). En
-/// påmindelse N dage før sendes kl. 08:00 lokal tid på udløbsdatoen minus N dage. Mailen ved udløb sendes på selve
+/// påmindelse N dage før sendes kl. 08:00 lokal tid (tidspunktet kan ændres under Administration → Generelt) på udløbsdatoen minus N dage. Mailen ved udløb sendes på selve
 /// udløbstidspunktet. Sommertid håndteres af tidszonen: 08:00 er 07:00 UTC om vinteren og 06:00 UTC om sommeren.
 /// </para>
 /// <para>
@@ -17,6 +17,7 @@ namespace keymaster.Managers.Notifications;
 /// </summary>
 public static class ExpirySchedule
 {
+    /// <summary>Standardtidspunktet. Det aktuelle står under Administration → Generelt (MailSettings.ReminderTime).</summary>
     public static readonly TimeOnly ReminderTime = new(8, 0);
 
     /// <summary>Hvor længe efter udløbet mailen ved udløb stadig sendes.</summary>
@@ -27,14 +28,14 @@ public static class ExpirySchedule
     public const int MaxSteps = 10;
 
     /// <summary>Alle trin for en nøgle, sorteret efter tidspunkt. Trin, der ville komme efter udløbet, udelades.</summary>
-    public static List<ExpiryStep> Steps(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DisplayTimeZone timeZone)
+    public static List<ExpiryStep> Steps(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DisplayTimeZone timeZone, TimeOnly? reminderTime = null)
     {
         var expiresAt = DisplayTimeZone.AsUtc(expiresAtUtc);
         var validThrough = timeZone.ValidThrough(expiresAt)!.Value;
         List<ExpiryStep> steps = [];
         foreach (var days in reminderDays.Where(x => x is >= MinDays and <= MaxDays).Distinct())
         {
-            var dueAt = LocalToUtc(validThrough.AddDays(-days), ReminderTime, timeZone);
+            var dueAt = LocalToUtc(validThrough.AddDays(-days), reminderTime ?? ReminderTime, timeZone);
             if (dueAt < expiresAt)
             {
                 steps.Add(new ExpiryStep(days, dueAt));
@@ -50,11 +51,11 @@ public static class ExpirySchedule
     }
 
     /// <summary>Det trin, der skal sendes nu, eller null. Se reglerne i klassens beskrivelse.</summary>
-    public static ExpiryStep? Current(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DateTime nowUtc, DisplayTimeZone timeZone)
+    public static ExpiryStep? Current(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DateTime nowUtc, DisplayTimeZone timeZone, TimeOnly? reminderTime = null)
     {
         var expiresAt = DisplayTimeZone.AsUtc(expiresAtUtc);
         var now = DisplayTimeZone.AsUtc(nowUtc);
-        var current = Steps(expiresAt, reminderDays, notifyOnExpiry, timeZone).LastOrDefault(x => x.DueAt <= now);
+        var current = Steps(expiresAt, reminderDays, notifyOnExpiry, timeZone, reminderTime).LastOrDefault(x => x.DueAt <= now);
         return current switch
         {
             null => null,
@@ -65,8 +66,8 @@ public static class ExpirySchedule
     }
 
     /// <summary>Det næste trin efter nu, eller null.</summary>
-    public static ExpiryStep? Next(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DateTime nowUtc, DisplayTimeZone timeZone) =>
-        Steps(expiresAtUtc, reminderDays, notifyOnExpiry, timeZone).FirstOrDefault(x => x.DueAt > DisplayTimeZone.AsUtc(nowUtc));
+    public static ExpiryStep? Next(DateTime expiresAtUtc, IEnumerable<int> reminderDays, bool notifyOnExpiry, DateTime nowUtc, DisplayTimeZone timeZone, TimeOnly? reminderTime = null) =>
+        Steps(expiresAtUtc, reminderDays, notifyOnExpiry, timeZone, reminderTime).FirstOrDefault(x => x.DueAt > DisplayTimeZone.AsUtc(nowUtc));
 
     /// <summary>Hele dage fra i dag til udløbsdatoen i KeyMasters tidszone. 0 på selve datoen og efter udløbet.</summary>
     public static int DaysRemaining(DateTime expiresAtUtc, DateTime nowUtc, DisplayTimeZone timeZone) =>

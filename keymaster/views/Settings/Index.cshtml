@@ -1,0 +1,18 @@
+@model keymaster.ViewModels.Settings.IndexSettingsViewModel
+@{
+    ViewData["Title"] = "Generelt";
+}
+<km-page-header title="Generelt" description="Administration · Systemindstillinger. Standarderne kommer fra konfigurationen (appsettings), og ændringer her gælder med det samme uden genstart." />
+<partial name="_AdminTabs" />
+
+<form asp-action="Index" method="post" class="form-stack" autocomplete="off">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="Stamp" />
+    <div class="grid g2 settings-grid">
+        <partial name="_SettingFields" for="Fields" />
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn primary">Gem indstillinger</button>
+        <span class="muted small">Ændringerne skrives i revisionsloggen.</span>
+    </div>
+</form>

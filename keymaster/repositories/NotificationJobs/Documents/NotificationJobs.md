@@ -21,6 +21,7 @@
 | `GetExistingDedupKeysAsync(keys)` | De af nøglerne, der allerede står i køen (alle tilstande). Bruges af notifikationerne, så en mail kun renderes, når den mangler. |
 | `CancelStaleKeyRemindersAsync(DateTime now)` | Annullerer påmindelser om udløb, der venter, når nøglens revision er ændret, nøglen ikke længere kan få påmindelser (`RemoteKeyMapper.CanGetRemindersExpression`), eller nøglen er udløbet (kun `KeyExpiring`). Fejlkoden er `mail.superseded`, og `DedupKey` fjernes, så påmindelsen kan komme igen, hvis nøglen bliver aktiv igen. Køres før hver afsendelse og hver planlægning. |
 | `CancelEarlierKeyRemindersAsync(Guid keyId, int revision, string currentDedupKey, DateTime now)` | Annullerer en nøgles påmindelser med samme revision fra tidligere trin, der venter, når et senere trin er aktuelt (A16). `DedupKey` beholdes, så trinnet ikke lægges i kø igen. Køres af planlæggeren før det aktuelle trin lægges i kø. |
+| `DeleteFinishedBeforeAsync(DateTime cutoff)` | Mailhistorik (retention): sletter Sendt, Fejlet, Opgivet og Annulleret, der er oprettet før `cutoff`, med deres forsøg. Planlagte mails og mails, der sendes eller venter på genforsøg, røres ikke. Returnerer antallet. |
 
 ## Faldgruber
 - Send aldrig en mail uden at have claimet den. Kontrollér med `GetClaimedAsync` lige før afsendelsen, så en mail, der er annulleret eller taget af en anden, ikke sendes.

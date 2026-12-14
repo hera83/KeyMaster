@@ -25,4 +25,10 @@ public interface IMcpCatalogSnapshotRepository
 
     /// <summary>Antal ændringer siden tidspunktet.</summary>
     Task<int> CountChangesSinceAsync(Guid serviceId, DateTime since, CancellationToken cancellationToken = default);
+
+    /// <summary>Id'et på det seneste katalog pr. service. Retention beholder hændelser, der henviser til dem.</summary>
+    Task<List<Guid>> GetLatestSnapshotIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Driftshistorik (retention): sletter ændringer, der er fundet før <paramref name="cutoff"/>. Katalogerne røres ikke. Returnerer antallet.</summary>
+    Task<int> DeleteChangesBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

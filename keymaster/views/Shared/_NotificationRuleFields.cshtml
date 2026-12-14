@@ -24,7 +24,7 @@
                 <label asp-for="ReminderDays"></label>
                 <input asp-for="ReminderDays" placeholder="30,14,7,1" inputmode="numeric" spellcheck="false" />
                 <span asp-validation-for="ReminderDays"></span>
-                <p class="muted tiny">Påmindelserne sendes kl. 08:00 dansk tid. Tomt felt: ingen påmindelser før udløbet.</p>
+                <p class="muted tiny">Påmindelserne sendes på dagen kl. 08:00, eller på det tidspunkt, der er valgt under Administration → Generelt. Tomt felt: ingen påmindelser før udløbet.</p>
             </div>
             <h3>Andre hændelser</h3>
             <label class="checkline"><input asp-for="NotifyOnExpiry" /> @Html.DisplayNameFor(m => m.NotifyOnExpiry)</label>

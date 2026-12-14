@@ -73,15 +73,18 @@ public static class MonitorDefaults
     public static int DefaultDegradedThresholdMs(MonitorCheckKind kind) =>
         kind == MonitorCheckKind.McpDiscovery ? McpDiscoveryDegradedThresholdMs : DegradedThresholdMs;
 
-    /// <summary>En ny kontrol med standardindstillinger. Endpointets timeout og forventede status bruges, når de er sat i registeret.</summary>
-    public static NewMonitorCheckDto Create(Guid serviceId, MonitorCheckKind kind, DateTime nextRunAt, int? endpointTimeoutSeconds, int? endpointExpectedStatus) => new()
+    /// <summary>
+    /// En ny kontrol med standardindstillinger og intervallet fra systemindstillingerne (Administration → Generelt). Endpointets
+    /// timeout og forventede status bruges, når de er sat i registeret. Timeout er altid kortere end intervallet.
+    /// </summary>
+    public static NewMonitorCheckDto Create(Guid serviceId, MonitorCheckKind kind, int intervalSeconds, DateTime nextRunAt, int? endpointTimeoutSeconds, int? endpointExpectedStatus) => new()
     {
         ServiceId = serviceId,
         Kind = kind,
-        IntervalSeconds = IntervalSeconds(kind),
-        TimeoutSeconds = endpointTimeoutSeconds is { } timeout
+        IntervalSeconds = Math.Clamp(intervalSeconds, MinIntervalSeconds, MaxIntervalSeconds),
+        TimeoutSeconds = Math.Min(endpointTimeoutSeconds is { } timeout
             ? Math.Clamp(timeout, MinTimeoutSeconds, MaxTimeoutSeconds(kind))
-            : TimeoutSeconds(kind),
+            : TimeoutSeconds(kind), Math.Max(MinTimeoutSeconds, intervalSeconds - 1)),
         ExpectedStatus = UsesExpectedStatus(kind)
             ? endpointExpectedStatus is >= MinExpectedStatus and <= MaxExpectedStatus ? endpointExpectedStatus : ExpectedStatus(kind)
             : null,

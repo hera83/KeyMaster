@@ -1,0 +1,81 @@
+@model List<keymaster.ViewModels.Shared.SettingFieldViewModel>
+@using keymaster.Infrastructure.Settings
+@using keymaster.ViewModels.Shared
+@*
+    Systemindstillingerne i sektioner (ét kort pr. sektion). Bruges med <partial name="_SettingFields" for="Fields" />,
+    så felterne hedder Fields[i].Key og Fields[i].Value. Navne, typer, valg og grænser kommer fra SystemSettingCatalog.
+*@
+@foreach (var group in Model.Select(x => x.Section).Distinct())
+{
+    <section class="card">
+        <div class="card-head"><h2>@group</h2></div>
+        @if (group == SettingFieldViewModelMapper.MonitoringSection)
+        {
+            <p class="muted small">Standardintervallerne gælder nye kontroller. Eksisterende kontroller beholder deres interval, som ændres under <strong>Kontrolindstillinger</strong> på servicens fane Overvågning.</p>
+        }
+        @if (group == SettingFieldViewModelMapper.RetentionSection)
+        {
+            <p class="muted small">Data, der er ældre, slettes automatisk af baggrundsjobbene (overvågningen hvert 5. minut, resten hver time).</p>
+        }
+        <div class="form-grid">
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                var field = Model[i];
+                if (field.Section != group)
+                {
+                    continue;
+                }
+
+                var id = Html.IdFor(m => m[i].Value);
+                var name = Html.NameFor(m => m[i].Value);
+                var label = field.Unit is null ? field.Label : $"{field.Label} ({field.Unit})";
+                var wide = field.Type is SystemSettingType.Boolean or SystemSettingType.Url;
+                <div class="field@(wide ? " full" : string.Empty)">
+                    <input type="hidden" asp-for="@Model[i].Key" />
+                    @if (field.Type == SystemSettingType.Boolean)
+                    {
+                        <label class="checkline"><input type="checkbox" id="@id" name="@name" value="true" checked="@field.IsChecked" /> @field.Label</label>
+                        <input type="hidden" name="@name" value="false" />
+                    }
+                    else
+                    {
+                        <label for="@id">@label</label>
+                        @if (field.Options.Count > 0)
+                        {
+                            <select id="@id" name="@name">
+                                @foreach (var option in field.Options)
+                                {
+                                    <option value="@option.Value" selected="@(option.Value == field.Value)">@option.Name</option>
+                                }
+                            </select>
+                        }
+                        else if (field.Type == SystemSettingType.Integer)
+                        {
+                            <input type="number" id="@id" name="@name" value="@field.Value" min="@field.Min" max="@field.Max" step="1" inputmode="numeric" />
+                        }
+                        else if (field.Type == SystemSettingType.Url)
+                        {
+                            <input type="url" id="@id" name="@name" value="@field.Value" maxlength="500" placeholder="@field.Placeholder" spellcheck="false" />
+                        }
+                        else
+                        {
+                            <input type="text" id="@id" name="@name" value="@field.Value" maxlength="@field.MaxLength" />
+                        }
+                    }
+                    <span asp-validation-for="@Model[i].Value"></span>
+                    <p class="muted tiny">
+                        @if (field.Help is not null)
+                        {
+                            @field.Help
+                            @(" ")
+                        }
+                        Standard: @field.DefaultDisplay.@if (field.IsChanged)
+                        {
+                            <span class="tag blue plain">Ændret</span>
+                        }
+                    </p>
+                </div>
+            }
+        </div>
+    </section>
+}

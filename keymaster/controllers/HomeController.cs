@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using keymaster.Data.Models;
 using keymaster.Infrastructure.Authentication;
+using keymaster.Infrastructure.Settings;
 using keymaster.Infrastructure.Time;
 using keymaster.Managers.Dashboard.Dtos;
 using keymaster.Managers.Dashboard.Interfaces;
@@ -18,7 +19,8 @@ public class HomeController(
     IDashboardManager dashboardManager,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
-    DisplayTimeZone displayTimeZone) : Controller
+    DisplayTimeZone displayTimeZone,
+    SystemSettingsProvider settings) : Controller
 {
     /// <summary>Headeren, som Live svarer med, så dashboard.js kan se, at svaret er partialet (og ikke fx login-siden).</summary>
     public const string PartialHeader = "X-KeyMaster-Partial";
@@ -59,7 +61,7 @@ public class HomeController(
         var access = await serviceAccess.GetAsync(User, cancellationToken);
         var normalizedPeriod = HomeViewModelMapper.NormalizePeriod(period);
         var query = HomeViewModelMapper.ToDashboardQueryDto(
-            access, environment, group, HomeViewModelMapper.NormalizeWindow(window), normalizedPeriod,
+            access, environment, group, HomeViewModelMapper.NormalizeWindow(window, settings.Current.DashboardExpiryWindowDays), normalizedPeriod,
             await HasPolicyAsync(AuthorizationPolicies.Operations));
         return (query, normalizedPeriod);
     }

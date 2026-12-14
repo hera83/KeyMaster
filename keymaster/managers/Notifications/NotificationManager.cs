@@ -177,8 +177,8 @@ public class NotificationManager(
             return plan;
         }
 
-        var current = ExpirySchedule.Current(expiresAt, rule.ReminderDays, rule.NotifyOnExpiry, now, displayTimeZone);
-        foreach (var step in ExpirySchedule.Steps(expiresAt, rule.ReminderDays, rule.NotifyOnExpiry, displayTimeZone))
+        var current = ExpirySchedule.Current(expiresAt, rule.ReminderDays, rule.NotifyOnExpiry, now, displayTimeZone, mailSettings.ReminderTime);
+        foreach (var step in ExpirySchedule.Steps(expiresAt, rule.ReminderDays, rule.NotifyOnExpiry, displayTimeZone, mailSettings.ReminderTime))
         {
             var escalated = NotificationRecipients.IsEscalated(rule, step);
             plan.Steps.Add(new KeyExpiryPlanStepDto
@@ -223,7 +223,7 @@ public class NotificationManager(
 
             var rule = Resolve(profiles, key.ServiceId, key.Id);
             var step = rule.Enabled
-                ? ExpirySchedule.Current(key.ExpiresAt!.Value, rule.ReminderDays, rule.NotifyOnExpiry, now, displayTimeZone)
+                ? ExpirySchedule.Current(key.ExpiresAt!.Value, rule.ReminderDays, rule.NotifyOnExpiry, now, displayTimeZone, mailSettings.ReminderTime)
                 : null;
             if (step is null)
             {

@@ -340,4 +340,12 @@ public class NotificationJobRepository(KeyMasterDbContext dbContext) : INotifica
         await dbContext.NotificationJobs.AnyAsync(x => x.Id == id, cancellationToken)
             ? NotificationJobChangeResult.InvalidState
             : NotificationJobChangeResult.NotFound;
+
+    // Forsøgene slettes med (cascade i databasen).
+    public Task<int> DeleteFinishedBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default) =>
+        dbContext.NotificationJobs
+            .Where(x => x.CreatedAt < cutoff &&
+                        (x.State == NotificationJobState.Sent || x.State == NotificationJobState.Failed ||
+                         x.State == NotificationJobState.DeadLetter || x.State == NotificationJobState.Cancelled))
+            .ExecuteDeleteAsync(cancellationToken);
 }

@@ -42,6 +42,13 @@ public interface ITwoFactorManager
     /// </summary>
     Task<UserDto?> DisableAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Nødadgang: nulstiller totrinsbekræftelsen for en aktiv administrator ud fra Security:EmergencyMfaReset (brugernavn og en
+    /// engangskode), som læses ved opstart. Samme brugernavn og kode virker kun én gang (et hash gemmes i SystemSettings).
+    /// Brugeren skal tilmelde sig igen. Skrives i revisionsloggen.
+    /// </summary>
+    Task<EmergencyMfaResetResult> EmergencyResetAsync(string userName, string code, CancellationToken cancellationToken = default);
+
     /// <summary>Sletter brugeren sammen med dens hemmeligheder i secret store. False, hvis brugeren ikke findes.</summary>
     Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

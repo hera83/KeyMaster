@@ -2,6 +2,9 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
 }
 <km-tabs label="Administration">
-    <a class="tab" asp-controller="AllowedDestinations" asp-action="Index" km-active="@(controller == "AllowedDestinations")">Tilladte destinationer</a>
+    <a class="tab" asp-controller="Settings" asp-action="Index" km-active="@(controller == "Settings")">Generelt</a>
     <a class="tab" asp-controller="SmtpSettings" asp-action="Index" km-active="@(controller == "SmtpSettings")">E-mail (SMTP)</a>
+    <a class="tab" asp-controller="Users" asp-action="Index" km-active="@(controller == "Users")">Brugere og roller</a>
+    <a class="tab" asp-controller="Security" asp-action="Index" km-active="@(controller == "Security")">Sikkerhed</a>
+    <a class="tab" asp-controller="AllowedDestinations" asp-action="Index" km-active="@(controller == "AllowedDestinations")">Tilladte destinationer</a>
 </km-tabs>

@@ -75,6 +75,11 @@ public static class AuditActions
 
     public const string ServiceOpenApiFetched = "service.openapi_fetched";
     public const string AuditExported = "audit.exported";
+    public const string RetentionDeleted = "retention.deleted";
+
+    public const string SettingsUpdated = "settings.updated";
+    public const string SecretStoreReencrypted = "secretstore.reencrypted";
+    public const string UserMfaEmergencyReset = "user.mfa_emergency_reset";
 
     private static readonly Dictionary<string, string> Names = new()
     {
@@ -137,7 +142,11 @@ public static class AuditActions
         [MailTestSent] = "Testmail sendt",
         [NotificationRuleUpdated] = "Mailregler rettet",
         [ServiceOpenApiFetched] = "OpenAPI-dokument hentet",
-        [AuditExported] = "Revisionslog eksporteret"
+        [AuditExported] = "Revisionslog eksporteret",
+        [RetentionDeleted] = "Data slettet efter opbevaringstid",
+        [SettingsUpdated] = "Indstillinger ændret",
+        [SecretStoreReencrypted] = "Hemmeligheder genkrypteret",
+        [UserMfaEmergencyReset] = "Totrinsbekræftelse nødnulstillet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

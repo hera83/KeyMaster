@@ -75,4 +75,9 @@ public class OutboxEventRepository(KeyMasterDbContext dbContext) : IOutboxEventR
                 .SetProperty(x => x.ProcessedAt, processedAt)
                 .SetProperty(x => x.ProcessedNote, note.Truncate(OutboxEventConfiguration.NoteLength))
                 .SetProperty(x => x.UpdatedAt, processedAt), cancellationToken) == 1;
+
+    public Task<int> DeleteProcessedBeforeAsync(DateTime cutoff, CancellationToken cancellationToken = default) =>
+        dbContext.OutboxEvents
+            .Where(x => x.ProcessedAt != null && x.ProcessedAt < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
 }
