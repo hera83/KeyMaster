@@ -8,5 +8,6 @@
     <a class="tab" asp-controller="Services" asp-action="KeyController" asp-route-id="@Model.Id" km-active="@(controller == "Services" && action == "KeyController")">KeyController</a>
     <a class="tab" asp-controller="ApiKeys" asp-action="Service" asp-route-id="@Model.Id" km-active="@(controller == "ApiKeys")">API-nøgler</a>
     <a class="tab" asp-controller="Monitoring" asp-action="Rest" asp-route-id="@Model.Id" km-active="@(controller == "Monitoring" && action == "Rest")">REST API</a>
-    <a class="tab" asp-controller="Monitoring" asp-action="Service" asp-route-id="@Model.Id" km-active="@(controller == "Monitoring" && action != "Rest")">Overvågning</a>
+    <a class="tab" asp-controller="Monitoring" asp-action="Mcp" asp-route-id="@Model.Id" km-active="@(controller == "Monitoring" && action is "Mcp" or "McpTool" or "McpChanges" or "ApproveToolTest")">MCP</a>
+    <a class="tab" asp-controller="Monitoring" asp-action="Service" asp-route-id="@Model.Id" km-active="@(controller == "Monitoring" && action is not ("Rest" or "Mcp" or "McpTool" or "McpChanges" or "ApproveToolTest"))">Overvågning</a>
 </km-tabs>

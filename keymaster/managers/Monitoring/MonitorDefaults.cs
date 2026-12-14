@@ -28,10 +28,31 @@ public static class MonitorDefaults
         MonitorCheckKind.RestHealth => 60,
         MonitorCheckKind.RestSynthetic => 300,
         MonitorCheckKind.Tls => 86400,
+        MonitorCheckKind.McpProtocol => 60,
+        MonitorCheckKind.McpDiscovery => 300,
+        MonitorCheckKind.McpToolTest => 900,
         _ => 300
     };
 
-    public static int TimeoutSeconds(MonitorCheckKind kind) => kind == MonitorCheckKind.KeyController ? 30 : 10;
+    public static int TimeoutSeconds(MonitorCheckKind kind) => kind switch
+    {
+        MonitorCheckKind.KeyController => 30,
+        MonitorCheckKind.McpDiscovery or MonitorCheckKind.McpToolTest => 15,
+        _ => 10
+    };
+
+    /// <summary>MCP-kontrollerne: protokol, katalog og tool-test.</summary>
+    public static bool IsMcp(MonitorCheckKind kind) =>
+        kind is MonitorCheckKind.McpProtocol or MonitorCheckKind.McpDiscovery or MonitorCheckKind.McpToolTest;
+
+    /// <summary>Den grænseflade i registeret, kontrollen måler (og som giver dens start-timeout). TLS har ingen.</summary>
+    public static ServiceEndpointKind? EndpointKind(MonitorCheckKind kind) => kind switch
+    {
+        MonitorCheckKind.KeyController => ServiceEndpointKind.KeyController,
+        MonitorCheckKind.RestHealth or MonitorCheckKind.RestSynthetic => ServiceEndpointKind.Rest,
+        _ when IsMcp(kind) => ServiceEndpointKind.Mcp,
+        _ => null
+    };
 
     public static int MaxTimeoutSeconds(MonitorCheckKind kind) =>
         kind == MonitorCheckKind.KeyController ? MaxKeyControllerTimeoutSeconds : MaxMonitorTimeoutSeconds;
@@ -46,6 +67,12 @@ public static class MonitorDefaults
 
     public const int DegradedThresholdMs = 2000;
 
+    /// <summary>Kataloget kræver flere kald (alle sider af tools, prompts og resources) og får en højere grænse.</summary>
+    public const int McpDiscoveryDegradedThresholdMs = 5000;
+
+    public static int DefaultDegradedThresholdMs(MonitorCheckKind kind) =>
+        kind == MonitorCheckKind.McpDiscovery ? McpDiscoveryDegradedThresholdMs : DegradedThresholdMs;
+
     /// <summary>En ny kontrol med standardindstillinger. Endpointets timeout og forventede status bruges, når de er sat i registeret.</summary>
     public static NewMonitorCheckDto Create(Guid serviceId, MonitorCheckKind kind, DateTime nextRunAt, int? endpointTimeoutSeconds, int? endpointExpectedStatus) => new()
     {
@@ -58,7 +85,7 @@ public static class MonitorDefaults
         ExpectedStatus = UsesExpectedStatus(kind)
             ? endpointExpectedStatus is >= MinExpectedStatus and <= MaxExpectedStatus ? endpointExpectedStatus : ExpectedStatus(kind)
             : null,
-        DegradedThresholdMs = DegradedThresholdMs,
+        DegradedThresholdMs = DefaultDegradedThresholdMs(kind),
         NextRunAt = nextRunAt
     };
 

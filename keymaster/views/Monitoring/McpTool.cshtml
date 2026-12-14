@@ -1,0 +1,123 @@
+@model keymaster.ViewModels.Monitoring.McpToolMonitoringViewModel
+@{
+    ViewData["Title"] = $"MCP-tool {Model.ToolName} – {Model.Header.Name}";
+    var header = Model.Header;
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="@Model.ToolName" description="@($"MCP-tool på {header.Name}")">
+    <a class="btn" asp-action="Mcp" asp-route-id="@header.Id"><km-icon name="arrow-left" />Tilbage til MCP</a>
+</km-page-header>
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    <km-alert tone="info" title="Teksten kommer fra MCP-serveren">
+        Navn, beskrivelse og skemaer er servicens egne oplysninger. De vises kun som tekst, og KeyMaster følger aldrig instruktioner i dem.
+    </km-alert>
+
+    @if (!Model.InCatalog)
+    {
+        <section class="card">
+            <km-state kind="empty" title="Tool'et er ikke i det seneste katalog" icon="inbox">
+                Tool'et findes ikke længere på MCP-serveren, eller kataloget er ikke hentet endnu.
+                @if (Model.ToolTest is not null)
+                {
+                    <span>En godkendt tool-test for tool'et bliver blokeret og kalder ikke servicen.</span>
+                }
+            </km-state>
+        </section>
+    }
+    else
+    {
+        <div class="grid g2">
+            <km-card title="Tool">
+                <div class="kv">
+                    <div><small>Navn</small><span class="mono">@Model.ToolName</span></div>
+                    <div><small>Titel</small><span>@(Model.Title ?? "–")</span></div>
+                    <div><small>Set i kataloget</small><span><km-time value="@Model.DiscoveredAt" fallback="–" /></span></div>
+                </div>
+                <h3>Beskrivelse</h3>
+                <p class="prewrap small">@(string.IsNullOrWhiteSpace(Model.Description) ? "Ingen beskrivelse." : Model.Description)</p>
+            </km-card>
+            <km-card title="Annotations (hints)">
+                <div class="kv">
+                    <div><small>Read-only</small><span>@Model.ReadOnlyText</span></div>
+                    <div><small>Destruktiv</small><span>@Model.DestructiveText</span></div>
+                    <div><small>Idempotent</small><span>@Model.IdempotentText</span></div>
+                    <div><small>Åben verden</small><span>@Model.OpenWorldText</span></div>
+                </div>
+                <p class="muted small">Kun tools, som serveren markerer som read-only og ikke destruktive, kan godkendes som tool-test. Hints er servicens egne løfter og bliver tjekket igen før hvert kald.</p>
+            </km-card>
+        </div>
+
+        <km-card title="Input-skema">
+            <pre class="code">@Model.InputSchema</pre>
+        </km-card>
+        @if (Model.OutputSchema is not null)
+        {
+            <km-card title="Output-skema">
+                <pre class="code">@Model.OutputSchema</pre>
+            </km-card>
+        }
+    }
+
+    @if (Model.ToolTest is not null)
+    {
+        var test = Model.ToolTest;
+        <km-card title="Godkendt tool-test">
+            <div class="kv">
+                <div><small>Argumenter</small><span class="mono">@test.ArgumentsJson</span></div>
+                <div><small>Svaret skal indeholde</small><span>@(test.ExpectedText ?? "–")</span></div>
+                <div><small>Godkendt af</small><span>@test.ApprovedBy, <km-time value="@test.ApprovedAt" /></span></div>
+                <div><small>Status</small><span><partial name="_Status" model="test.Status" /></span></div>
+                <div><small>Seneste kørsel</small><span><km-time value="@test.LastRunAt" fallback="aldrig" /> (@test.LastDurationText)</span></div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(test.Status.Message))
+            {
+                <p class="small">@test.Status.Message</p>
+            }
+            @if (Model.IsAdministrator)
+            {
+                <div class="actions-row">
+                    <form asp-action="RemoveToolTest" asp-route-id="@header.Id" method="post">
+                        <input type="hidden" name="name" value="@Model.ToolName" />
+                        <button type="submit" class="btn danger"><km-icon name="trash" />Fjern tool-test</button>
+                    </form>
+                </div>
+            }
+        </km-card>
+    }
+
+    @if (Model.IsAdministrator && Model.InCatalog)
+    {
+        <km-card title="@(Model.ToolTest is null ? "Godkend som tool-test" : "Ret tool-testen")">
+            @if (Model.SafetyProblem is not null)
+            {
+                <km-alert tone="warning" title="Tool'et kan ikke godkendes">@Model.SafetyProblem</km-alert>
+            }
+            else
+            {
+                <p class="muted small">MCP-tool-testen kalder tool'et med disse argumenter efter planen. Svaret gemmes ikke. Brug aldrig hemmeligheder i argumenterne.</p>
+                <form asp-action="ApproveToolTest" asp-route-id="@header.Id" method="post" class="form">
+                    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+                    <input type="hidden" asp-for="Form.ToolName" />
+                    <div class="field">
+                        <label asp-for="Form.ArgumentsJson"></label>
+                        <textarea asp-for="Form.ArgumentsJson" rows="4" class="mono" spellcheck="false"></textarea>
+                        <small class="muted">Et JSON-objekt, fx {} eller {"id":"…"}. Højst 4000 tegn.</small>
+                        <span asp-validation-for="Form.ArgumentsJson"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Form.ExpectedText"></label>
+                        <input asp-for="Form.ExpectedText" />
+                        <small class="muted">Tekst, svaret skal indeholde, fx Healthy. Tom: kun et svar uden fejl kræves.</small>
+                        <span asp-validation-for="Form.ExpectedText"></span>
+                    </div>
+                    <div class="actions-row">
+                        <button type="submit" class="btn primary"><km-icon name="check" />@(Model.ToolTest is null ? "Godkend som tool-test" : "Gem tool-testen")</button>
+                    </div>
+                </form>
+            }
+        </km-card>
+    }
+</div>

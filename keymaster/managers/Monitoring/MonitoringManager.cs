@@ -14,16 +14,22 @@ using keymaster.Services.HttpMonitor;
 using keymaster.Services.HttpMonitor.Interfaces;
 using keymaster.Services.KeyController;
 using keymaster.Services.KeyController.Interfaces;
+using keymaster.Services.McpMonitor.Interfaces;
+using keymaster.Repositories.McpCatalogSnapshots.Interfaces;
+using keymaster.Repositories.McpToolTests.Interfaces;
 
 namespace keymaster.Managers.Monitoring;
 
-public class MonitoringManager(
+public partial class MonitoringManager(
     IMonitorCheckRepository checkRepository,
     IServiceRepository serviceRepository,
     ISecretRepository secretRepository,
     IWorkerHeartbeatRepository heartbeatRepository,
     IKeyControllerService keyControllerService,
     IHttpMonitorService httpMonitorService,
+    IMcpMonitorService mcpMonitorService,
+    IMcpCatalogSnapshotRepository catalogRepository,
+    IMcpToolTestRepository toolTestRepository,
     IAuditTrail auditTrail,
     MonitoringSettings settings,
     WorkerSettings workerSettings,
@@ -35,9 +41,12 @@ public class MonitoringManager(
 
     public const int RecentResultCount = 50;
 
-    /// <summary>De kontroller, der tæller med i tilgængeligheden (TLS kører kun én gang i døgnet og tæller ikke).</summary>
+    /// <summary>
+    /// De kontroller, der tæller med i tilgængeligheden. TLS kører kun én gang i døgnet, og MCP-kataloget og tool-testen
+    /// måler indhold frem for tilgængelighed, så de tæller ikke.
+    /// </summary>
     private static readonly MonitorCheckKind[] AvailabilityKinds =
-        [MonitorCheckKind.KeyController, MonitorCheckKind.RestHealth, MonitorCheckKind.RestSynthetic];
+        [MonitorCheckKind.KeyController, MonitorCheckKind.RestHealth, MonitorCheckKind.RestSynthetic, MonitorCheckKind.McpProtocol];
 
     public async Task<int> EnsureChecksAsync(int limit, CancellationToken cancellationToken = default)
     {
@@ -94,7 +103,10 @@ public class MonitoringManager(
             }
 
             var startedAt = Now();
-            var target = MonitorTargets.Resolve(service, check.Kind, check.Path);
+            var toolTests = check.Kind == MonitorCheckKind.McpToolTest
+                ? (await toolTestRepository.CountEnabledAsync([service.Id], cancellationToken)).GetValueOrDefault(service.Id)
+                : 0;
+            var target = MonitorTargets.Resolve(service, check.Kind, check.Path, toolTests);
             var measurement = target.Url is null
                 ? new Measurement(new MonitorEvaluation(MonitorStatus.NotConfigured, MonitorReason.None, target.Missing ?? "Ikke konfigureret."))
                 : await MeasureAsync(service, check, target, cancellationToken);
@@ -186,6 +198,20 @@ public class MonitoringManager(
                         (long)result.Duration.TotalMilliseconds, null, result.Protocol, result.NotAfterUtc);
                 }
 
+                case MonitorCheckKind.McpProtocol:
+                case MonitorCheckKind.McpDiscovery:
+                case MonitorCheckKind.McpToolTest:
+                {
+                    var apiKey = await RevealAsync(service, ServiceCredentialPurpose.Monitor, cancellationToken);
+                    if (apiKey is null)
+                    {
+                        return new Measurement(new(MonitorStatus.Unknown, MonitorReason.MissingCredential,
+                            "Servicen har ingen overvågningsnøgle. Opret den på fanen API-nøgler."));
+                    }
+
+                    return await MeasureMcpAsync(service, check, url, apiKey, cancellationToken);
+                }
+
                 default:
                     return new Measurement(new(MonitorStatus.Unknown, MonitorReason.CheckFailed, "Ukendt kontrol."));
             }
@@ -208,7 +234,7 @@ public class MonitoringManager(
         return string.IsNullOrEmpty(value) ? null : value;
     }
 
-    public async Task<RunChecksResultDto> RunNowAsync(Guid serviceId, CancellationToken cancellationToken = default)
+    public async Task<RunChecksResultDto> RunNowAsync(Guid serviceId, IReadOnlyCollection<MonitorCheckKind>? kinds = null, CancellationToken cancellationToken = default)
     {
         var service = await serviceRepository.GetByIdAsync(serviceId, cancellationToken);
         if (service is null)
@@ -225,7 +251,7 @@ public class MonitoringManager(
         var owner = $"manual:{Guid.NewGuid():N}";
         List<MonitorRunResultDto> runs = [];
         var busy = 0;
-        foreach (var check in checks.Where(x => x.Enabled))
+        foreach (var check in checks.Where(x => x.Enabled && (kinds is null || kinds.Contains(x.Kind))))
         {
             var run = await RunAsync(check.Id, owner, manual: true, cancellationToken);
             if (run.Outcome == MonitorRunOutcome.Ran)
@@ -267,7 +293,8 @@ public class MonitoringManager(
     private static IEnumerable<NewMonitorCheckDto> NewChecks(ServiceDto service, Func<MonitorCheckKind, DateTime> nextRunAt) =>
         MonitorDefaults.Kinds.Select(kind =>
         {
-            var endpoint = kind == MonitorCheckKind.Tls ? null : service.Endpoints.FirstOrDefault(x => x.Kind == EndpointKind(kind));
+            var endpointKind = MonitorDefaults.EndpointKind(kind);
+            var endpoint = endpointKind is null ? null : service.Endpoints.FirstOrDefault(x => x.Kind == endpointKind);
             return MonitorDefaults.Create(service.Id, kind, nextRunAt(kind), endpoint?.TimeoutSeconds, endpoint?.ExpectedStatus);
         });
 
@@ -294,7 +321,8 @@ public class MonitoringManager(
         var ids = await serviceRepository.GetVisibleIdsAsync(query.Access, cancellationToken);
         var services = await serviceRepository.GetManyAsync(ids, cancellationToken);
         var checksByService = (await checkRepository.GetByServicesAsync(ids, cancellationToken)).ToLookup(x => x.ServiceId);
-        var statuses = services.ToDictionary(x => x.Id, x => Interfaces(x, checksByService[x.Id].ToList(), now));
+        var toolTests = await toolTestRepository.CountEnabledAsync(ids, cancellationToken);
+        var statuses = services.ToDictionary(x => x.Id, x => Interfaces(x, checksByService[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
         var stale = services.Count(service => service.Status == ServiceStatus.Active && checksByService[service.Id].Any(check =>
             check.Enabled && check.LastRunAt is { } lastRunAt && check.LastStatus is not (null or MonitorStatus.NotConfigured) &&
             MonitorRules.IsStale(lastRunAt.AsUtc(), check.IntervalSeconds, check.TimeoutSeconds, now)));
@@ -374,6 +402,7 @@ public class MonitoringManager(
 
         var now = Now();
         var checks = await checkRepository.GetByServiceAsync(serviceId, cancellationToken);
+        var toolTests = (await toolTestRepository.CountEnabledAsync([serviceId], cancellationToken)).GetValueOrDefault(serviceId);
         var firstHour = HourStart(now).AddHours(-23);
         var firstDay = DayStart(now).AddDays(-29);
         var hourAggregates = await checkRepository.GetAggregatesAsync([serviceId], MonitorPeriod.Hour, firstHour, cancellationToken);
@@ -386,8 +415,8 @@ public class MonitoringManager(
         return new ServiceMonitoringDto
         {
             Service = service,
-            Checks = CheckStatuses(service, checks, now),
-            Interfaces = Interfaces(service, checks, now),
+            Checks = CheckStatuses(service, checks, toolTests, now),
+            Interfaces = Interfaces(service, checks, toolTests, now),
             Hours = hours,
             Availability24h = Availability(hours),
             Availability30d = Availability(days),
@@ -407,7 +436,8 @@ public class MonitoringManager(
         var now = Now();
         var services = await serviceRepository.GetManyAsync(serviceIds, cancellationToken);
         var checks = (await checkRepository.GetByServicesAsync(serviceIds, cancellationToken)).ToLookup(x => x.ServiceId);
-        return services.ToDictionary(x => x.Id, x => Interfaces(x, checks[x.Id].ToList(), now));
+        var toolTests = await toolTestRepository.CountEnabledAsync(serviceIds, cancellationToken);
+        return services.ToDictionary(x => x.Id, x => Interfaces(x, checks[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
     }
 
     public async Task<UpdateCheckSettingsResultDto> UpdateCheckSettingsAsync(
@@ -507,13 +537,13 @@ public class MonitoringManager(
         };
     }
 
-    private static List<CheckStatusDto> CheckStatuses(ServiceDto service, List<MonitorCheckDto> checks, DateTime now)
+    private static List<CheckStatusDto> CheckStatuses(ServiceDto service, List<MonitorCheckDto> checks, int toolTests, DateTime now)
     {
         var hasMonitorKey = service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null;
         return MonitorDefaults.Kinds.Select(kind =>
         {
             var check = checks.FirstOrDefault(x => x.Kind == kind);
-            var target = MonitorTargets.Resolve(service, kind, check?.Path);
+            var target = MonitorTargets.Resolve(service, kind, check?.Path, toolTests);
             return new CheckStatusDto
             {
                 Kind = kind,
@@ -525,18 +555,11 @@ public class MonitoringManager(
         }).ToList();
     }
 
-    private static InterfaceStatusDto Interfaces(ServiceDto service, List<MonitorCheckDto> checks, DateTime now)
+    private static InterfaceStatusDto Interfaces(ServiceDto service, List<MonitorCheckDto> checks, int toolTests, DateTime now)
     {
-        var statuses = CheckStatuses(service, checks, now).ToDictionary(x => x.Kind, x => x.Display);
+        var statuses = CheckStatuses(service, checks, toolTests, now).ToDictionary(x => x.Kind, x => x.Display);
         var rest = MonitorRules.Worst(statuses[MonitorCheckKind.RestHealth], statuses[MonitorCheckKind.RestSynthetic]);
-        var mcp = service.Status switch
-        {
-            ServiceStatus.Draft => new MonitorEvaluation(MonitorStatus.NotConfigured, MonitorReason.None, "Servicen er en kladde."),
-            ServiceStatus.Paused or ServiceStatus.Archived => new MonitorEvaluation(MonitorStatus.Paused, MonitorReason.None, "Servicen overvåges ikke."),
-            _ => service.Endpoints.Any(x => x.Kind == ServiceEndpointKind.Mcp && x.Enabled && !string.IsNullOrWhiteSpace(x.Url))
-                ? new MonitorEvaluation(MonitorStatus.Unknown, MonitorReason.None, "MCP-serveren overvåges ikke endnu.")
-                : new MonitorEvaluation(MonitorStatus.NotConfigured, MonitorReason.None, "Servicen har ingen MCP-URL.")
-        };
+        var mcp = MonitorRules.Worst(statuses[MonitorCheckKind.McpProtocol], statuses[MonitorCheckKind.McpDiscovery], statuses[MonitorCheckKind.McpToolTest]);
 
         return new InterfaceStatusDto
         {
@@ -545,7 +568,7 @@ public class MonitoringManager(
             Rest = rest,
             Mcp = mcp,
             Tls = statuses[MonitorCheckKind.Tls],
-            Overall = MonitorRules.Worst(statuses[MonitorCheckKind.KeyController], rest, statuses[MonitorCheckKind.Tls]),
+            Overall = MonitorRules.Worst(statuses[MonitorCheckKind.KeyController], rest, mcp, statuses[MonitorCheckKind.Tls]),
             CertificateNotAfter = checks.FirstOrDefault(x => x.Kind == MonitorCheckKind.Tls)?.CertificateNotAfter?.AsUtc()
         };
     }
@@ -578,9 +601,6 @@ public class MonitoringManager(
         var failed = bars.Sum(x => x.Failed);
         return up + failed == 0 ? null : 100.0 * up / (up + failed);
     }
-
-    private static ServiceEndpointKind EndpointKind(MonitorCheckKind kind) =>
-        kind == MonitorCheckKind.KeyController ? ServiceEndpointKind.KeyController : ServiceEndpointKind.Rest;
 
     private static DateTime HourStart(DateTime value) => new(value.Year, value.Month, value.Day, value.Hour, 0, 0, DateTimeKind.Utc);
 

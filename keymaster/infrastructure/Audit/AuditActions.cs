@@ -55,6 +55,8 @@ public static class AuditActions
 
     public const string MonitorChecksRun = "monitor.checks_run";
     public const string MonitorSettingsChanged = "monitor.settings_changed";
+    public const string McpToolTestApproved = "mcp.tool_test_approved";
+    public const string McpToolTestRemoved = "mcp.tool_test_removed";
 
     private static readonly Dictionary<string, string> Names = new()
     {
@@ -100,7 +102,9 @@ public static class AuditActions
         [ConsumerUpdated] = "Forbruger rettet",
         [ConsumerDeleted] = "Forbruger slettet",
         [MonitorChecksRun] = "Kontroller kørt manuelt",
-        [MonitorSettingsChanged] = "Kontrolindstillinger ændret"
+        [MonitorSettingsChanged] = "Kontrolindstillinger ændret",
+        [McpToolTestApproved] = "MCP-tool-test godkendt",
+        [McpToolTestRemoved] = "MCP-tool-test fjernet"
     };
 
     /// <summary>Alle handlinger med deres tekst, sorteret efter teksten (til filteret).</summary>

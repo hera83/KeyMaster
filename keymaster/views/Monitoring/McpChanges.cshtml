@@ -1,0 +1,64 @@
+@model keymaster.ViewModels.Monitoring.McpChangesMonitoringViewModel
+@{
+    ViewData["Title"] = $"MCP-ændringer – {Model.Header.Name}";
+    var header = Model.Header;
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="Ændringer i MCP-kataloget" description="@($"{header.Name} · nyeste først")">
+    <a class="btn" asp-action="Mcp" asp-route-id="@header.Id"><km-icon name="arrow-left" />Tilbage til MCP</a>
+</km-page-header>
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    <km-card title="Ændringer">
+        <p class="muted small">
+            KeyMaster sammenligner hvert komplet katalog med det forrige. Et katalog, der ikke kunne hentes helt, sammenlignes ikke, så et tool bliver aldrig meldt fjernet ved en fejl.
+            Ændrede skemaer, annotations og fjernede tools er advarsler.
+        </p>
+        @if (Model.Changes.Count == 0)
+        {
+            <km-state kind="empty" title="Ingen ændringer" icon="history">
+                Der er ikke fundet ændringer i kataloget, siden det første gang blev hentet.
+            </km-state>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">Ændringer i MCP-kataloget</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Tidspunkt</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Navn</th>
+                            <th scope="col">Ændring</th>
+                            <th scope="col">Vurdering</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var change in Model.Changes)
+                        {
+                            <tr>
+                                <td><km-time value="@change.DetectedAt" /></td>
+                                <td>@change.KindText</td>
+                                <td>
+                                    @if (change.IsTool)
+                                    {
+                                        <a class="mono" asp-action="McpTool" asp-route-id="@header.Id" asp-route-name="@change.Name">@change.Name</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="mono url">@change.Name</span>
+                                    }
+                                </td>
+                                <td>@change.ChangeText</td>
+                                <td><km-badge tone="@change.SeverityTone">@change.SeverityText</km-badge></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </km-card>
+</div>

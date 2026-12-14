@@ -17,6 +17,8 @@ using keymaster.Managers.Health;
 using keymaster.Managers.Health.Interfaces;
 using keymaster.Managers.KeySync;
 using keymaster.Managers.KeySync.Interfaces;
+using keymaster.Managers.Mcp;
+using keymaster.Managers.Mcp.Interfaces;
 using keymaster.Managers.Monitoring;
 using keymaster.Managers.Monitoring.Interfaces;
 using keymaster.Managers.Services;
@@ -37,6 +39,10 @@ using keymaster.Repositories.Leases;
 using keymaster.Repositories.Leases.Interfaces;
 using keymaster.Repositories.Logs;
 using keymaster.Repositories.Logs.Interfaces;
+using keymaster.Repositories.McpCatalogSnapshots;
+using keymaster.Repositories.McpCatalogSnapshots.Interfaces;
+using keymaster.Repositories.McpToolTests;
+using keymaster.Repositories.McpToolTests.Interfaces;
 using keymaster.Repositories.MonitorChecks;
 using keymaster.Repositories.MonitorChecks.Interfaces;
 using keymaster.Repositories.RemoteKeys;
@@ -56,6 +62,8 @@ using keymaster.Repositories.WorkerHeartbeats;
 using keymaster.Repositories.WorkerHeartbeats.Interfaces;
 using keymaster.Services.HttpMonitor;
 using keymaster.Services.HttpMonitor.Interfaces;
+using keymaster.Services.McpMonitor;
+using keymaster.Services.McpMonitor.Interfaces;
 using keymaster.Services.KeyController;
 using keymaster.Services.KeyController.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -261,6 +269,8 @@ builder.Services.AddScoped<IConsumerRepository, ConsumerRepository>();
 builder.Services.AddScoped<IKeyMetadataEntryRepository, KeyMetadataEntryRepository>();
 builder.Services.AddScoped<IMonitorCheckRepository, MonitorCheckRepository>();
 builder.Services.AddScoped<IWorkerHeartbeatRepository, WorkerHeartbeatRepository>();
+builder.Services.AddScoped<IMcpCatalogSnapshotRepository, McpCatalogSnapshotRepository>();
+builder.Services.AddScoped<IMcpToolTestRepository, McpToolTestRepository>();
 
 // Revisionsloggen (infrastructure/Audit): tværgående som ILogger
 builder.Services.AddScoped<IAuditTrail, AuditTrail>();
@@ -271,6 +281,7 @@ builder.Services.AddScoped<IServiceManager, ServiceManager>();
 builder.Services.AddScoped<IKeySyncManager, KeySyncManager>();
 builder.Services.AddScoped<IKeyManager, KeyManager>();
 builder.Services.AddScoped<IMonitoringManager, MonitoringManager>();
+builder.Services.AddScoped<IMcpManager, McpManager>();
 builder.Services.AddScoped<IHealthManager, HealthManager>();
 
 // Eksterne services
@@ -279,6 +290,8 @@ builder.Services.AddScoped<IHealthManager, HealthManager>();
 builder.Services.AddScoped<IKeyControllerService, KeyControllerService>();
 // HttpMonitor (REST og TLS) bruger klienten OutboundClients.Monitor og OutboundTlsInspector og får adresse og nøgle pr. kald.
 builder.Services.AddScoped<IHttpMonitorService, HttpMonitorService>();
+// McpMonitor (MCP-protokol, katalog og tool-test) bruger OutboundClients.Monitor via OutboundStreamingClient.
+builder.Services.AddScoped<IMcpMonitorService, McpMonitorService>();
 
 // Workers
 // LogCleanupWorker passer den lokale log.db og kører altid. Workers:Enabled = false slår de øvrige baggrundsjob fra

@@ -3,8 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace keymaster.Data.Models;
 
 /// <summary>
-/// Hvad en kontrol måler. Hver service har højst én kontrol af hver slags. Gemmes som tekst.
-/// MCP-kontrollerne kommer i step 11.
+/// Hvad en kontrol måler. Hver service har højst én kontrol af hver slags. Gemmes som tekst, så navnene må ikke ændres.
 /// </summary>
 public enum MonitorCheckKind
 {
@@ -18,5 +17,14 @@ public enum MonitorCheckKind
     RestSynthetic,
 
     [Display(Name = "TLS-certifikat", Description = "Certifikatets gyldighed og udløb, læst under en normal, valideret forbindelse.")]
-    Tls
+    Tls,
+
+    [Display(Name = "MCP-protokol", Description = "Forbinder som MCP-klient med overvågningsnøglen, og forhandler protokolversion og capabilities.")]
+    McpProtocol,
+
+    [Display(Name = "MCP-katalog", Description = "Henter alle tools, prompts og resources og sammenligner med det forrige komplette katalog.")]
+    McpDiscovery,
+
+    [Display(Name = "MCP-tool-test", Description = "Kalder de tools, en administrator har godkendt, med de godkendte argumenter.")]
+    McpToolTest
 }

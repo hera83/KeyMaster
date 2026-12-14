@@ -23,6 +23,9 @@ public class KeyMasterDbContext(DbContextOptions<KeyMasterDbContext> options) : 
     public DbSet<MonitorResult> MonitorResults => Set<MonitorResult>();
     public DbSet<MonitorAggregate> MonitorAggregates => Set<MonitorAggregate>();
     public DbSet<WorkerHeartbeat> WorkerHeartbeats => Set<WorkerHeartbeat>();
+    public DbSet<McpCatalogSnapshot> McpCatalogSnapshots => Set<McpCatalogSnapshot>();
+    public DbSet<McpCatalogChange> McpCatalogChanges => Set<McpCatalogChange>();
+    public DbSet<McpToolTest> McpToolTests => Set<McpToolTest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

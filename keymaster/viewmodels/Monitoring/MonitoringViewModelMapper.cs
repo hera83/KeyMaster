@@ -10,7 +10,7 @@ using keymaster.ViewModels.Services;
 
 namespace keymaster.ViewModels.Monitoring;
 
-public static class MonitoringViewModelMapper
+public static partial class MonitoringViewModelMapper
 {
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
@@ -196,6 +196,12 @@ public static class MonitoringViewModelMapper
     };
 
     /// <summary>Beskeden efter Kør test nu. success er false, når en kontrol fejlede, eller når intet kunne køre.</summary>
+    /// <summary>Kør MCP-test på fanen MCP sender scope "mcp", så kun MCP-kontrollerne køres.</summary>
+    public const string McpRunScope = "mcp";
+
+    public static IReadOnlyCollection<MonitorCheckKind>? ToRunKinds(string? scope) =>
+        scope == McpRunScope ? MonitorDefaults.Kinds.Where(MonitorDefaults.IsMcp).ToList() : null;
+
     public static (bool Success, string Message) ToRunMessage(RunChecksResultDto result)
     {
         if (result.Result == RunChecksResult.NotActive)

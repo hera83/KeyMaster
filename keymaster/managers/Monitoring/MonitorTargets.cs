@@ -7,7 +7,12 @@ namespace keymaster.Managers.Monitoring;
 /// <summary>Finder adressen for hver kontrol ud fra service-registeret og kontrollens sti. Rene funktioner.</summary>
 public static class MonitorTargets
 {
-    public static MonitorTarget Resolve(ServiceDto service, MonitorCheckKind kind, string? path) => kind switch
+    public const string McpNotConfigured = "MCP er ikke konfigureret.";
+
+    public const string NoToolTests = "Ingen tool-tests er godkendt. En administrator kan godkende et read-only tool på fanen MCP.";
+
+    /// <param name="enabledToolTests">Antal godkendte tool-tests, der er slået til (kun MCP-tool-testen bruger det).</param>
+    public static MonitorTarget Resolve(ServiceDto service, MonitorCheckKind kind, string? path, int enabledToolTests = 0) => kind switch
     {
         MonitorCheckKind.KeyController => Endpoint(service, ServiceEndpointKind.KeyController) is { } url
             ? new MonitorTarget(url, null)
@@ -17,6 +22,14 @@ public static class MonitorTargets
             : MonitorTarget.NotConfigured("Servicen har ingen REST-URL."),
         MonitorCheckKind.RestSynthetic => Synthetic(service, path),
         MonitorCheckKind.Tls => Tls(service),
+        MonitorCheckKind.McpProtocol or MonitorCheckKind.McpDiscovery => Endpoint(service, ServiceEndpointKind.Mcp) is { } url
+            ? new MonitorTarget(url, null, NeedsMonitorKey: true)
+            : MonitorTarget.NotConfigured(McpNotConfigured),
+        MonitorCheckKind.McpToolTest => Endpoint(service, ServiceEndpointKind.Mcp) is not { } url
+            ? MonitorTarget.NotConfigured(McpNotConfigured)
+            : enabledToolTests > 0
+                ? new MonitorTarget(url, null, NeedsMonitorKey: true)
+                : MonitorTarget.NotConfigured(NoToolTests),
         _ => MonitorTarget.NotConfigured("Ukendt kontrol.")
     };
 

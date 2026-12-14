@@ -57,5 +57,20 @@ public enum MonitorReason
     MissingCredential,
 
     [Display(Name = "Kontrollen fejlede i KeyMaster")]
-    CheckFailed
+    CheckFailed,
+
+    [Display(Name = "JSON-RPC-fejl")]
+    JsonRpcError,
+
+    [Display(Name = "Protokolversionen understøttes ikke")]
+    UnsupportedProtocol,
+
+    [Display(Name = "Svaret er for stort")]
+    TooLarge,
+
+    [Display(Name = "Tool'et svarede med en fejl")]
+    ToolError,
+
+    [Display(Name = "Uventet resultat")]
+    UnexpectedResult
 }

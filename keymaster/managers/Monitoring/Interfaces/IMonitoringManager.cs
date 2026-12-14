@@ -19,8 +19,11 @@ public interface IMonitoringManager
     /// </summary>
     Task<MonitorRunResultDto> RunAsync(Guid checkId, string owner, bool manual, CancellationToken cancellationToken = default);
 
-    /// <summary>Kør test nu: kører servicens kontroller med det samme og skriver i revisionsloggen.</summary>
-    Task<RunChecksResultDto> RunNowAsync(Guid serviceId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Kør test nu: kører servicens kontroller, der er slået til, med det samme og skriver i revisionsloggen. Med kinds køres
+    /// kun de slags (fx MCP-kontrollerne fra Kør MCP-test).
+    /// </summary>
+    Task<RunChecksResultDto> RunNowAsync(Guid serviceId, IReadOnlyCollection<MonitorCheckKind>? kinds = null, CancellationToken cancellationToken = default);
 
     /// <summary>Gemmer baggrundsjobbets hjerteslag.</summary>
     Task BeatAsync(string instance, DateTime startedAt, CancellationToken cancellationToken = default);

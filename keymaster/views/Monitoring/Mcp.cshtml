@@ -1,0 +1,273 @@
+@model keymaster.ViewModels.Monitoring.McpMonitoringViewModel
+@using keymaster.Data.Models
+@using keymaster.ViewModels.Monitoring
+@{
+    ViewData["Title"] = $"MCP – {Model.Header.Name}";
+    var header = Model.Header;
+    var returnUrl = Url.Action("Mcp", new { id = header.Id });
+}
+<partial name="~/views/Services/_Header.cshtml" model="header" />
+<km-page-header title="@header.Name" description="@($"{(string.IsNullOrWhiteSpace(header.Description) ? "" : header.Description + " · ")}{header.EnvironmentText}")" />
+
+<partial name="~/views/Services/_Tabs.cshtml" model="header" />
+
+<div class="stack">
+    <partial name="_WorkerBanner" model="Model.Worker" />
+
+    @if (Model.McpUrl is null)
+    {
+        <section class="card">
+            <km-state kind="not-configured" title="MCP er ikke konfigureret." icon="code">
+                Servicen har ingen MCP-adresse, så der er ingen MCP-server at overvåge.
+                @if (Model.IsAdministrator)
+                {
+                    <a asp-controller="Services" asp-action="Edit" asp-route-id="@header.Id">Tilføj MCP-adressen under Redigér</a>
+                }
+            </km-state>
+        </section>
+    }
+    else
+    {
+        @if (!Model.HasMonitorKey)
+        {
+            <km-alert tone="warning" title="Overvågningsnøglen mangler">
+                MCP-serveren kræver en API-nøgle i x-api-key. Overvågningen bruger KeyMasters overvågningsnøgle.
+                @if (Model.IsAdministrator)
+                {
+                    <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@header.Id">Opret den på fanen API-nøgler</a>
+                }
+                else
+                {
+                    <span>En administrator opretter den på fanen API-nøgler.</span>
+                }
+            </km-alert>
+        }
+
+        <div class="grid g3">
+            <section class="card iface" aria-labelledby="mcp-status">
+                <div class="iface-head">
+                    <span class="symbol"><km-icon name="code" /></span>
+                    <h2 id="mcp-status">MCP-status</h2>
+                </div>
+                <div><partial name="_Status" model="Model.Mcp" /></div>
+                <p class="small">@(string.IsNullOrWhiteSpace(Model.Mcp.Message) ? Model.Mcp.Description : Model.Mcp.Message)</p>
+            </section>
+            <section class="card iface" aria-labelledby="mcp-tools">
+                <div class="iface-head">
+                    <span class="symbol"><km-icon name="settings" /></span>
+                    <h2 id="mcp-tools">Tilgængelige tools</h2>
+                </div>
+                <div class="big-number">@(Model.HasCatalog ? Model.ToolCount.ToString() : "–")</div>
+                <p class="small">
+                    @if (Model.HasCatalog)
+                    {
+                        <span>@Model.PromptCount @(Model.PromptCount == 1 ? "prompt" : "prompts") og @Model.ResourceCount @(Model.ResourceCount == 1 ? "resource" : "resources"). Kataloget er sidst set <km-time value="@Model.CatalogLastSeenAt" />.</span>
+                    }
+                    else
+                    {
+                        <span>Kataloget er ikke hentet endnu.</span>
+                    }
+                </p>
+            </section>
+            <section class="card iface" aria-labelledby="mcp-protocol">
+                <div class="iface-head">
+                    <span class="symbol"><km-icon name="activity" /></span>
+                    <h2 id="mcp-protocol">Protokolkontrol</h2>
+                </div>
+                <div><partial name="_Status" model="Model.Protocol.Status" /></div>
+                <p class="small">@(string.IsNullOrWhiteSpace(Model.Protocol.Status.Message) ? Model.Protocol.Status.Description : Model.Protocol.Status.Message)</p>
+            </section>
+        </div>
+
+        <km-card title="MCP-diagnostik">
+            <div class="kv">
+                <div><small>Endpoint</small><span class="mono url">@Model.McpUrl</span></div>
+                <div><small>Transport</small><span>Streamable HTTP (JSON-RPC 2.0)</span></div>
+                <div><small>Autentifikation</small><span>x-api-key med overvågningsnøglen (@(Model.HasMonitorKey ? "gemt krypteret" : "mangler"))</span></div>
+                <div><small>Protokolversion</small><span class="mono">@Model.ProtocolVersion</span></div>
+                <div><small>Server</small><span>@Model.ServerText</span></div>
+                <div><small>Katalog hentet</small><span><km-time value="@Model.CatalogDiscoveredAt" fallback="aldrig" /></span></div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">MCP-kontrollerne</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Kontrol</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Interval</th>
+                            <th scope="col">Seneste måling</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var check in new[] { Model.Protocol, Model.Discovery, Model.ToolTest })
+                        {
+                            <tr>
+                                <td>@check.KindText<small class="muted">@check.KindDescription</small></td>
+                                <td>
+                                    <partial name="_Status" model="check.Status" />
+                                    @if (!string.IsNullOrWhiteSpace(check.Status.Message))
+                                    {
+                                        <small class="muted">@check.Status.Message</small>
+                                    }
+                                </td>
+                                <td>@check.IntervalText</td>
+                                <td><km-time value="@check.LastRunAt" fallback="aldrig" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="actions-row">
+                @if (Model.CanOperate && Model.IsActive)
+                {
+                    <form asp-action="Run" asp-route-id="@header.Id" method="post">
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <input type="hidden" name="scope" value="@MonitoringViewModelMapper.McpRunScope" />
+                        <button type="submit" class="btn primary"><km-icon name="refresh" />Kør MCP-test</button>
+                    </form>
+                }
+                <a class="btn" asp-action="McpChanges" asp-route-id="@header.Id"><km-icon name="history" />Se ændringer
+                    @if (Model.ChangesLast30Days > 0)
+                    {
+                        <span>(@Model.ChangesLast30Days de sidste 30 dage@(Model.WarningsLast30Days > 0 ? $", {Model.WarningsLast30Days} advarsler" : ""))</span>
+                    }
+                </a>
+                @if (Model.CanOperate)
+                {
+                    <a class="btn" asp-action="Settings" asp-route-id="@header.Id" asp-route-kind="@MonitorCheckKind.McpProtocol"><km-icon name="settings" />Konfigurér MCP-kontroller</a>
+                }
+            </div>
+        </km-card>
+
+        <km-card title="MCP tool-katalog">
+            <p class="muted small">Navne og beskrivelser kommer fra MCP-serveren og vises kun som tekst. Kun tools, der er markeret som read-only og ikke destruktive, kan godkendes som sikker test.</p>
+            @if (!Model.HasCatalog)
+            {
+                <km-state kind="empty" title="Kataloget er ikke hentet endnu" icon="inbox">
+                    MCP-katalogkontrollen henter tools, prompts og resources inden for et par minutter, når servicen er aktiv og har en overvågningsnøgle.
+                </km-state>
+            }
+            else if (Model.Tools.Count == 0)
+            {
+                <km-state kind="empty" title="Ingen tools" icon="inbox">
+                    MCP-serveren har ingen tools, eller den understøtter ikke tools. Det er ikke en fejl.
+                </km-state>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <caption class="visually-hidden">Tools</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Tool</th>
+                                <th scope="col">Beskrivelse</th>
+                                <th scope="col">Sikker test</th>
+                                <th scope="col"><span class="visually-hidden">Handlinger</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var tool in Model.Tools)
+                            {
+                                <tr>
+                                    <td><span class="mono">@tool.Name</span>@if (!string.IsNullOrWhiteSpace(tool.Title)) { <small class="muted">@tool.Title</small> }</td>
+                                    <td class="small">@tool.Description</td>
+                                    <td><km-badge tone="@tool.SafeTone">@tool.SafeText</km-badge></td>
+                                    <td><a class="btn small" asp-action="McpTool" asp-route-id="@header.Id" asp-route-name="@tool.Name"><km-icon name="eye" />Inspicér</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (Model.Prompts.Count > 0 || Model.Resources.Count > 0)
+            {
+                <div class="table-wrap">
+                    <table>
+                        <caption class="visually-hidden">Prompts og resources</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Prompt eller resource</th>
+                                <th scope="col">Type</th>
+                                <th scope="col">Beskrivelse</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Prompts.Concat(Model.Resources))
+                            {
+                                <tr>
+                                    <td><span class="mono url">@item.Name</span>@if (!string.IsNullOrWhiteSpace(item.Title)) { <small class="muted">@item.Title</small> }</td>
+                                    <td>@item.KindText@if (!string.IsNullOrWhiteSpace(item.MimeType)) { <small class="muted">@item.MimeType</small> }</td>
+                                    <td class="small">@item.Description</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </km-card>
+
+        <km-card title="Tool-tests (tilladelseslisten)">
+            <p class="muted small">
+                MCP-tool-testen kalder kun disse tools med de godkendte argumenter (højst @Model.MaxToolTests pr. service). Svaret gemmes ikke, kun status.
+                Et tool, som kataloget ikke længere markerer som read-only, blokeres uden at blive kaldt.
+            </p>
+            @if (Model.ToolTests.Count == 0)
+            {
+                <km-state kind="empty" title="Ingen tool-tests" icon="shield">
+                    En administrator kan godkende et read-only tool under Inspicér.
+                </km-state>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <caption class="visually-hidden">Godkendte tool-tests</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Tool</th>
+                                <th scope="col">Argumenter</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Godkendt</th>
+                                <th scope="col"><span class="visually-hidden">Handlinger</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var test in Model.ToolTests)
+                            {
+                                <tr>
+                                    <td class="mono">@test.ToolName</td>
+                                    <td class="mono small">@test.ArgumentsJson@if (!string.IsNullOrWhiteSpace(test.ExpectedText)) { <small class="muted">Skal indeholde: @test.ExpectedText</small> }</td>
+                                    <td>
+                                        <partial name="_Status" model="test.Status" />
+                                        @if (!string.IsNullOrWhiteSpace(test.Status.Message))
+                                        {
+                                            <small class="muted">@test.Status.Message</small>
+                                        }
+                                    </td>
+                                    <td>@test.ApprovedBy<small class="muted"><km-time value="@test.ApprovedAt" /></small></td>
+                                    <td>
+                                        <a class="btn small" asp-action="McpTool" asp-route-id="@header.Id" asp-route-name="@test.ToolName"><km-icon name="eye" />Inspicér</a>
+                                        @if (Model.IsAdministrator)
+                                        {
+                                            <form asp-action="RemoveToolTest" asp-route-id="@header.Id" method="post" class="inline-form">
+                                                <input type="hidden" name="name" value="@test.ToolName" />
+                                                <button type="submit" class="btn small danger"><km-icon name="trash" />Fjern</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </km-card>
+
+        <km-card title="Seneste målinger af MCP">
+            <partial name="_Results" model="Model.Results" />
+        </km-card>
+    }
+</div>

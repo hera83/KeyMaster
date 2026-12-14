@@ -2,7 +2,7 @@
 
 **Formål:** måler en services REST-grænseflade og TLS-certifikat til overvågningen: én GET med statuskode, HTTP-version og svartid, eller et kig på certifikatet uden at sende en HTTP-request.
 **Brug det når:** overvågningen (`MonitoringManager`) skal kontrollere REST health, REST-testen med overvågningsnøglen eller TLS.
-**Brug det ikke til:** KeyController (det er `IKeyControllerService`), MCP (step 11) eller noget, der ændrer data. Den sender kun GET.
+**Brug det ikke til:** KeyController (det er `IKeyControllerService`), MCP (det er `IMcpMonitorService`) eller noget, der ændrer data. Den sender kun GET.
 **Eksternt system og konfiguration:** alle registrerede services. Adressen, timeout og evt. overvågningsnøglen kommer pr. kald (`HttpProbeRequest`) fra service-registeret og kontrolindstillingerne, ikke fra appsettings. Kaldene går gennem den udgående klient `OutboundClients.Monitor` (højst 15 sekunder, SSRF-reglerne i `outbound.md`) og TLS gennem `OutboundTlsInspector` med formålet `Monitor`. Mønster: light med HTTP via `IHttpClientFactory`, uden `<System>Exception` (se Fejl nedenfor).
 
 ## Metoder

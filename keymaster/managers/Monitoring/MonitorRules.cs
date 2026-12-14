@@ -6,6 +6,8 @@ using keymaster.Repositories.MonitorChecks.Dtos;
 using keymaster.Services.HttpMonitor;
 using keymaster.Services.HttpMonitor.Dtos.Probes;
 using keymaster.Services.KeyController;
+using keymaster.Services.McpMonitor;
+using keymaster.Services.McpMonitor.Dtos.Results;
 
 namespace keymaster.Managers.Monitoring;
 
@@ -64,6 +66,70 @@ public static class MonitorRules
             KeyControllerOutcome.Blocked => new(MonitorStatus.Unknown, MonitorReason.Blocked, result.Message),
             _ => new(MonitorStatus.Unknown, MonitorReason.CheckFailed, result.Message)
         };
+    }
+
+    /// <summary>
+    /// Et kald til en MCP-server (protokol eller katalog). successText er teksten ved et vellykket kald, fx antallet af tools.
+    /// 401/403 er Afvist, 404 er Findes ikke (ikke Ikke konfigureret, A03), 5xx og netværksfejl er Offline, og JSON-RPC-fejl,
+    /// en ukendt protokolversion, et ugyldigt svar og et for stort svar er Protokolfejl.
+    /// </summary>
+    public static MonitorEvaluation EvaluateMcp(McpResultDto result, int degradedThresholdMs, string successText)
+    {
+        var ms = (long)result.Duration.TotalMilliseconds;
+        return result.Outcome switch
+        {
+            McpCallOutcome.Success => ms > degradedThresholdMs
+                ? new(MonitorStatus.Degraded, MonitorReason.Slow, $"{successText} Svarede på {ms} ms, langsommere end grænsen på {degradedThresholdMs} ms.")
+                : new(MonitorStatus.Online, MonitorReason.None, $"{successText} Svarede på {ms} ms."),
+            McpCallOutcome.HttpStatus => EvaluateMcpStatusCode(result.StatusCode ?? 0),
+            McpCallOutcome.Redirect => new(MonitorStatus.ProtocolError, MonitorReason.Redirect,
+                $"MCP-serveren svarede med en omdirigering ({result.StatusCode}), som KeyMaster ikke følger. Brug den endelige adresse."),
+            McpCallOutcome.Timeout => new(MonitorStatus.Offline, MonitorReason.Timeout, result.Message),
+            McpCallOutcome.DnsFailure => new(MonitorStatus.Offline, MonitorReason.DnsFailure, result.Message),
+            McpCallOutcome.ConnectionFailed => new(MonitorStatus.Offline, MonitorReason.ConnectionFailed, result.Message),
+            McpCallOutcome.TlsFailure => new(MonitorStatus.Offline, MonitorReason.TlsFailure, result.Message),
+            McpCallOutcome.Blocked => new(MonitorStatus.Unknown, MonitorReason.Blocked, result.Message),
+            McpCallOutcome.JsonRpcError => new(MonitorStatus.ProtocolError, MonitorReason.JsonRpcError, result.Message),
+            McpCallOutcome.UnsupportedProtocol => new(MonitorStatus.ProtocolError, MonitorReason.UnsupportedProtocol, result.Message),
+            McpCallOutcome.InvalidResponse => new(MonitorStatus.ProtocolError, MonitorReason.InvalidResponse, result.Message),
+            McpCallOutcome.TooLarge => new(MonitorStatus.ProtocolError, MonitorReason.TooLarge, result.Message),
+            _ => new(MonitorStatus.Unknown, MonitorReason.CheckFailed, result.Message)
+        };
+    }
+
+    private static MonitorEvaluation EvaluateMcpStatusCode(int statusCode) => statusCode switch
+    {
+        401 or 403 => new(MonitorStatus.Unauthorized, MonitorReason.Rejected,
+            $"MCP-serveren afviste overvågningsnøglen med HTTP {statusCode}. Tjek nøglen på fanen API-nøgler."),
+        404 => new(MonitorStatus.NotFound, MonitorReason.NotFound, "MCP-adressen findes ikke på servicen (HTTP 404). Tjek MCP-URL'en i registeret."),
+        429 => new(MonitorStatus.Degraded, MonitorReason.RateLimited, "MCP-serveren svarede, at der er for mange kald (HTTP 429)."),
+        >= 500 => new(MonitorStatus.Offline, MonitorReason.ServerError, $"MCP-serveren svarede med en serverfejl (HTTP {statusCode})."),
+        _ => new(MonitorStatus.ProtocolError, MonitorReason.UnexpectedStatus, $"MCP-serveren svarede HTTP {statusCode}.")
+    };
+
+    /// <summary>
+    /// Et kald af et godkendt tool. Lykkedes kaldet, er det en Protokolfejl, når tool'et svarer med isError, eller når den
+    /// forventede tekst mangler. Andre fejl vurderes som andre MCP-kald.
+    /// </summary>
+    public static MonitorEvaluation EvaluateMcpToolTest(McpToolCallResultDto result, string toolName, int degradedThresholdMs)
+    {
+        if (result.Outcome != McpCallOutcome.Success)
+        {
+            var failed = EvaluateMcp(result, degradedThresholdMs, string.Empty);
+            return failed with { Message = $"{toolName}: {failed.Message}" };
+        }
+
+        if (result.IsError)
+        {
+            return new(MonitorStatus.ProtocolError, MonitorReason.ToolError, $"{toolName} svarede med en fejl (isError).");
+        }
+
+        if (result.ExpectedTextFound == false)
+        {
+            return new(MonitorStatus.ProtocolError, MonitorReason.UnexpectedResult, $"{toolName} svarede, men svaret indeholdt ikke den forventede tekst.");
+        }
+
+        return EvaluateMcp(result, degradedThresholdMs, $"{toolName} svarede som forventet.");
     }
 
     /// <summary>Certifikatet. Forringet, når det udløber inden for TlsWarningDays.</summary>
