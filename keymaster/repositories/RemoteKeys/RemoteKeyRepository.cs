@@ -147,9 +147,16 @@ public class RemoteKeyRepository(KeyMasterDbContext dbContext) : IRemoteKeyRepos
             _ => query
         };
 
+        if (search.ExpiresBefore is { } expiresBefore)
+        {
+            query = query.Where(x => x.ExpiresAt != null && x.ExpiresAt <= expiresBefore);
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderBy(x => x.Service!.Name).ThenBy(x => x.Service!.Environment).ThenBy(x => x.Name).ThenBy(x => x.RemoteId)
+        var ordered = search.ExpiresBefore is null
+            ? query.OrderBy(x => x.Service!.Name).ThenBy(x => x.Service!.Environment).ThenBy(x => x.Name).ThenBy(x => x.RemoteId)
+            : query.OrderBy(x => x.ExpiresAt).ThenBy(x => x.Service!.Name).ThenBy(x => x.Name).ThenBy(x => x.RemoteId);
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(RemoteKeyMapper.ToListItemExpression)
@@ -161,6 +168,25 @@ public class RemoteKeyRepository(KeyMasterDbContext dbContext) : IRemoteKeyRepos
         }
 
         return new RemoteKeySearchResultDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
+    }
+
+    public async Task<Dictionary<Guid, int>> CountActiveByServiceAsync(
+        IReadOnlyCollection<Guid> serviceIds, DateTime now, CancellationToken cancellationToken = default)
+    {
+        if (serviceIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = serviceIds.Distinct().ToList();
+
+        // Samme regel som KeyStatus.Active i SearchAsync, så tallene passer med listen.
+        return await dbContext.RemoteKeys.AsNoTracking()
+            .Where(x => ids.Contains(x.ServiceId) && x.Metadata!.RevokedAt == null && x.State == RemoteKeyState.Present &&
+                        x.Metadata!.PendingOperation == null && x.IsActive && (x.ExpiresAt == null || x.ExpiresAt > now))
+            .GroupBy(x => x.ServiceId)
+            .Select(x => new { ServiceId = x.Key, Count = x.Count() })
+            .ToDictionaryAsync(x => x.ServiceId, x => x.Count, cancellationToken);
     }
 
     public async Task<RemoteKeyDto> UpsertAsync(Guid serviceId, RemoteKeySnapshotItemDto key, DateTime seenAt, CancellationToken cancellationToken = default)

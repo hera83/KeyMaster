@@ -38,10 +38,10 @@ public class ApiKeysController(
 
     [HttpGet]
     public async Task<IActionResult> Index(
-        string? q, Guid? serviceId, Guid? consumerId, KeyStatus? status, CancellationToken cancellationToken, int page = 1)
+        string? q, Guid? serviceId, Guid? consumerId, KeyStatus? status, int? expiresWithin, CancellationToken cancellationToken, int page = 1)
     {
         var access = await serviceAccess.GetAsync(User, cancellationToken);
-        var search = ApiKeysViewModelMapper.ToSearchRemoteKeysDto(q, serviceId, consumerId, status, page, PageSize, access, Now());
+        var search = ApiKeysViewModelMapper.ToSearchRemoteKeysDto(q, serviceId, consumerId, status, page, PageSize, access, Now(), expiresWithin);
         var list = await keyManager.SearchAsync(search, cancellationToken);
         var options = await keyManager.GetFormOptionsAsync(access, cancellationToken);
         return View(list.ToIndexApiKeysViewModel(search, options, await CanManageAsync(), displayTimeZone));

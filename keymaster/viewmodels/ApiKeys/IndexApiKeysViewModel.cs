@@ -9,6 +9,11 @@ public class IndexApiKeysViewModel
     public Guid? ServiceId { get; set; }
     public Guid? ConsumerId { get; set; }
     public KeyStatus? Status { get; set; }
+
+    /// <summary>Kun nøgler, der udløber inden for så mange dage (sorteret efter udløb).</summary>
+    public int? ExpiresWithin { get; set; }
+
+    public List<OptionViewModel> ExpiresWithinOptions { get; set; } = [];
     public List<OptionViewModel> ServiceOptions { get; set; } = [];
     public List<OptionViewModel> ConsumerOptions { get; set; } = [];
     public List<OptionViewModel> StatusOptions { get; set; } = [];
@@ -19,5 +24,5 @@ public class IndexApiKeysViewModel
     public int TotalCount { get; set; }
     public bool CanManage { get; set; }
     public bool HasAnyAccess { get; set; }
-    public bool HasFilter => !string.IsNullOrWhiteSpace(Q) || ServiceId is not null || ConsumerId is not null || Status is not null;
+    public bool HasFilter => !string.IsNullOrWhiteSpace(Q) || ServiceId is not null || ConsumerId is not null || Status is not null || ExpiresWithin is not null;
 }

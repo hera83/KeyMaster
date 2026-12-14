@@ -1,10 +1,72 @@
+@model keymaster.ViewModels.Home.IndexHomeViewModel
 @{
     ViewData["Title"] = "Dashboard";
 }
-<km-page-header title="Dashboard" description="Overblik over services, API-nøgler og drift." />
+<km-page-header title="Dashboard" description="Overblik over services, API-nøgler og drift.">
+    @if (Model.CanRegister)
+    {
+        <a class="btn primary" asp-controller="Services" asp-action="Register"><km-icon name="plus" />Registrér service</a>
+    }
+</km-page-header>
 
-<section class="card">
-    <km-state kind="empty" title="Ingen services endnu" icon="server">
-        <p>Når der er registreret services, viser dashboardet deres status, nøgler, der snart udløber, og åbne alarmer.</p>
-    </km-state>
-</section>
+<km-filter-bar label="Filtrér dashboardet" class="labeled dashboard-filter">
+    <div class="toolbar-field">
+        <label for="dashboard-environment">Miljø</label>
+        <select id="dashboard-environment" name="environment">
+            <option value="">Alle miljøer</option>
+            @foreach (var option in Model.EnvironmentOptions)
+            {
+                <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="toolbar-field">
+        <label for="dashboard-group">Gruppe</label>
+        <select id="dashboard-group" name="group">
+            <option value="">Alle grupper</option>
+            @foreach (var option in Model.GroupOptions)
+            {
+                <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="toolbar-field">
+        <label for="dashboard-window">Udløber inden for</label>
+        <select id="dashboard-window" name="window">
+            @foreach (var option in Model.WindowOptions)
+            {
+                <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="toolbar-field">
+        <label for="dashboard-period">Grafernes periode</label>
+        <select id="dashboard-period" name="period">
+            @foreach (var option in Model.PeriodOptions)
+            {
+                <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+            }
+        </select>
+    </div>
+    <div class="toolbar-actions">
+        <button type="submit" class="btn primary"><km-icon name="filter" />Vis</button>
+        @if (Model.HasFilter)
+        {
+            <a class="btn" asp-action="Index" asp-route-window="@Model.Window" asp-route-period="@Model.Period">Nulstil</a>
+        }
+    </div>
+</km-filter-bar>
+
+<p class="live-status muted" data-live-status>
+    Opdateret kl. <span data-live-time>@Model.Dashboard.GeneratedText</span>.
+    <span data-live-message role="status">Siden opdateres automatisk hvert 30. sekund.</span>
+</p>
+
+<div data-dashboard-live
+     data-live-url="@Url.Action("Live", "Home", new { environment = Model.Environment, group = Model.Group, window = Model.Window, period = Model.Period })">
+    <partial name="_Dashboard" model="Model.Dashboard" />
+</div>
+
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

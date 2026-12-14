@@ -1,0 +1,247 @@
+@model keymaster.ViewModels.Home.DashboardHomeViewModel
+@*
+    Den del af dashboardet, som dashboard.js henter igen hvert 30. sekund (HomeController.Live).
+    Alle tal og lister er allerede filtreret efter brugerens adgang (ServiceAccess).
+*@
+@{
+    var servicesHref = Url.Action("Index", "Services", new { environment = Model.Environment, group = Model.Group });
+    var keysHref = Url.Action("Index", "ApiKeys", new { status = "Active" });
+    var alarmsHref = Url.Action("Index", "Alarms", new { environment = Model.Environment });
+    var expiryHref = Url.Action("Index", "ApiKeys", new { status = "Active", expiresWithin = Model.ExpiryWindowDays });
+}
+<div class="dashboard" data-generated-text="@Model.GeneratedText">
+    @if (!Model.HasAnyAccess)
+    {
+        <section class="card">
+            <km-state kind="denied" title="Du har ikke adgang til nogen services endnu" icon="lock">
+                En administrator giver adgang til miljøer eller enkelte services på siden Brugere.
+            </km-state>
+        </section>
+    }
+    else
+    {
+        @if (Model.MonitorDown)
+        {
+            <km-alert tone="warning" title="Overvågningen kører ikke">
+                Der er ikke kommet hjerteslag fra baggrundsjobbet i 90 sekunder, så målingerne og graferne kan være forældede.
+                @if (Model.MonitorLastBeatAt is not null)
+                {
+                    <text>Seneste hjerteslag: <km-time value="@Model.MonitorLastBeatAt" format="full" />.</text>
+                }
+            </km-alert>
+        }
+
+        <div class="grid g4 dashboard-kpis">
+            <km-kpi label="Registrerede services" value="@Model.ServiceCount.ToString()" detail="@Model.ServiceDetail" icon="server" href="@servicesHref" tone="@Model.ServiceTone" />
+            <km-kpi label="Aktive API-nøgler" value="@Model.ActiveKeyCount.ToString()" detail="Hver nøgle tælles én gang" icon="key" href="@keysHref" />
+            <km-kpi label="Åbne driftsalarmer" value="@Model.ActiveIncidentCount.ToString()" detail="@Model.IncidentDetail" icon="alert" href="@alarmsHref" tone="@Model.IncidentTone" />
+            <km-kpi label="Nøgler tæt på udløb" value="@Model.ExpiringKeyCount.ToString()" detail="@($"Inden for {Model.ExpiryWindowDays} dage")" icon="clock" href="@expiryHref" tone="@Model.ExpiryTone" />
+        </div>
+
+        @if (Model.ServiceCount == 0)
+        {
+            <section class="card">
+                @if (Model.HasFilter)
+                {
+                    <km-state kind="empty" title="Ingen services matcher filtret" icon="filter">
+                        Vælg et andet miljø eller en anden gruppe, eller nulstil filtret.
+                    </km-state>
+                }
+                else
+                {
+                    <km-state kind="empty" title="Ingen services endnu" icon="server">
+                        Når der er registreret services, viser dashboardet deres status, nøgler, der snart udløber, og åbne alarmer.
+                    </km-state>
+                }
+            </section>
+        }
+        else
+        {
+            <div class="grid g3 dashboard-row">
+                <km-card title="@($"Tilgængelighed · {Model.PeriodText}")">
+                    <div class="big-number">@Model.AvailabilityText</div>
+                    <p class="muted small">@Model.AvailabilityDetail</p>
+                    @if (Model.NoMeasurements)
+                    {
+                        <km-state kind="empty" title="Ingen målinger i perioden" icon="activity">
+                            Tilgængeligheden beregnes ud fra KeyController, REST health, REST-testen og MCP-protokollen, når de er målt.
+                        </km-state>
+                    }
+                    else
+                    {
+                        <km-line-chart id="chart-availability" chart="Model.AvailabilityChart" />
+                    }
+                </km-card>
+
+                <km-card title="@($"Gns. svartid · {Model.PeriodText}")">
+                    <div class="big-number">@Model.DurationText</div>
+                    <p class="muted small">@Model.DurationDetail</p>
+                    @if (Model.NoMeasurements)
+                    {
+                        <km-state kind="empty" title="Ingen målinger i perioden" icon="clock">
+                            Svartiden er gennemsnittet af de vellykkede målinger.
+                        </km-state>
+                    }
+                    else
+                    {
+                        <km-line-chart id="chart-duration" chart="Model.DurationChart" />
+                    }
+                </km-card>
+
+                <km-card title="Seneste alarmer" link-text="Se alle" link-href="@alarmsHref">
+                    @if (Model.Incidents.Count == 0)
+                    {
+                        <km-state kind="empty" title="Ingen åbne alarmer" icon="check">
+                            Alle overvågede endpoints er raske, eller alarmerne er løst.
+                        </km-state>
+                    }
+                    else
+                    {
+                        @foreach (var incident in Model.Incidents)
+                        {
+                            <div class="event">
+                                <span class="dot @incident.PriorityTone"></span>
+                                <div class="body">
+                                    <a class="strong" asp-controller="Alarms" asp-action="Details" asp-route-id="@incident.Id">@incident.Title</a>
+                                    <small class="muted">@incident.Detail · @incident.StatusText</small>
+                                </div>
+                                <div class="aside">
+                                    <km-badge tone="@incident.PriorityTone">@incident.PriorityText</km-badge>
+                                    <small class="muted"><km-time value="@incident.OpenedAt" format="time" /></small>
+                                </div>
+                            </div>
+                        }
+                    }
+                </km-card>
+            </div>
+
+            <km-card title="Services · samlet status" link-text="Se services" link-href="@servicesHref">
+                <div class="table-wrap">
+                    <table class="dashboard-services">
+                        <caption class="visually-hidden">Services med status pr. grænseflade, svartid og aktive nøgler</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Service</th>
+                                <th scope="col">Miljø</th>
+                                <th scope="col">KeyController</th>
+                                <th scope="col">REST API</th>
+                                <th scope="col">MCP</th>
+                                <th scope="col">Seneste kontrol</th>
+                                <th scope="col">Svartid (REST)</th>
+                                <th scope="col">Aktive nøgler</th>
+                                <th scope="col" class="actions"><span class="visually-hidden">Åbn</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var service in Model.Services)
+                            {
+                                <tr>
+                                    <td>
+                                        <a class="strong" asp-controller="Services" asp-action="Details" asp-route-id="@service.Id">@service.Name</a>
+                                        @if (!string.IsNullOrWhiteSpace(service.Description))
+                                        {
+                                            <small class="muted">@service.Description</small>
+                                        }
+                                        @if (service.StatusText is not null)
+                                        {
+                                            <km-badge tone="gray">@service.StatusText</km-badge>
+                                        }
+                                        @if (service.MonitoringStale)
+                                        {
+                                            <km-badge tone="amber" icon="clock">Forældede målinger</km-badge>
+                                        }
+                                        @if (service.KeysStale)
+                                        {
+                                            <km-badge tone="amber" icon="refresh">Nøglerne er ikke synkroniseret</km-badge>
+                                        }
+                                    </td>
+                                    <td><span class="tag">@service.EnvironmentText</span></td>
+                                    <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.KeyController" /></td>
+                                    <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.Rest" /></td>
+                                    <td><partial name="~/views/Monitoring/_Status.cshtml" model="service.Mcp" /></td>
+                                    <td><km-time value="@service.LastCheckedAt" format="datetime" fallback="Aldrig" /></td>
+                                    <td>@service.DurationText</td>
+                                    <td><a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@service.Id">@service.ActiveKeys<span class="visually-hidden"> aktive nøgler på @service.Name</span></a></td>
+                                    <td class="actions">
+                                        <a class="btn small" asp-controller="Services" asp-action="Details" asp-route-id="@service.Id">Åbn<span class="visually-hidden"> @service.Name</span></a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.ServiceCount > Model.Services.Count)
+                {
+                    <p class="footnote">Viser de @Model.Services.Count services med de alvorligste fejl af @Model.ServiceCount. <a href="@servicesHref">Se alle services</a>.</p>
+                }
+            </km-card>
+
+            <div class="grid g2 dashboard-row">
+                <km-card title="Kommende udløb" link-text="Alle nøgler" link-href="@expiryHref">
+                    @if (Model.Expiries.Count == 0)
+                    {
+                        <km-state kind="empty" title="@($"Ingen nøgler udløber inden for {Model.ExpiryWindowDays} dage")" icon="check">
+                            Nøgler uden udløbsdato og deaktiverede nøgler er ikke med.
+                        </km-state>
+                    }
+                    else
+                    {
+                        @foreach (var expiry in Model.Expiries)
+                        {
+                            <div class="event">
+                                <span class="dot @expiry.Tone"></span>
+                                <div class="body">
+                                    <a class="strong" asp-controller="ApiKeys" asp-action="Details" asp-route-id="@expiry.Id">@expiry.Name</a>
+                                    <small class="muted">@expiry.Detail</small>
+                                </div>
+                                <div class="aside">
+                                    <km-badge tone="@expiry.Tone">Udløber @expiry.DaysText</km-badge>
+                                    <small class="muted"><km-time value="@expiry.ExpiresAt" format="date" /></small>
+                                </div>
+                            </div>
+                        }
+                    }
+                </km-card>
+
+                @if (Model.Mail is { } mail)
+                {
+                    <km-card title="Notifikationscenter" link-text="Se mailkøen" link-href="@Url.Action("Index", "Notifications")">
+                        @if (!mail.SmtpConfigured)
+                        {
+                            <km-alert tone="warning" title="SMTP er ikke sat op">
+                                Mails venter i køen, indtil en administrator sætter SMTP op under Administration → E-mail (SMTP).
+                            </km-alert>
+                        }
+                        <dl class="mail-counts">
+                            <div><dt>Venter</dt><dd><a asp-controller="Notifications" asp-action="Index" asp-route-state="Scheduled">@mail.Queued</a></dd></div>
+                            <div class="@(mail.Retrying > 0 ? "amber" : null)"><dt>Genforsøg</dt><dd><a asp-controller="Notifications" asp-action="Index" asp-route-state="Retrying">@mail.Retrying</a></dd></div>
+                            <div class="@(mail.DeadLetter > 0 ? "red" : null)"><dt>Opgivet</dt><dd><a asp-controller="Notifications" asp-action="Index" asp-route-state="DeadLetter">@mail.DeadLetter</a></dd></div>
+                            <div class="@(mail.Failed > 0 ? "red" : null)"><dt>Fejlede testmails</dt><dd><a asp-controller="Notifications" asp-action="History" asp-route-state="Failed">@mail.Failed</a></dd></div>
+                        </dl>
+                        @if (mail.Recent.Count == 0)
+                        {
+                            <p class="muted small">Ingen mails endnu.</p>
+                        }
+                        else
+                        {
+                            @foreach (var item in mail.Recent)
+                            {
+                                <div class="event">
+                                    <span class="dot @item.StateTone"></span>
+                                    <div class="body">
+                                        <a class="strong" asp-controller="Notifications" asp-action="Details" asp-route-id="@item.Id">@item.Subject</a>
+                                        <small class="muted">@item.Recipient</small>
+                                    </div>
+                                    <div class="aside">
+                                        <km-badge tone="@item.StateTone">@item.StateText</km-badge>
+                                        <small class="muted"><km-time value="@item.At" format="time" /></small>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </km-card>
+                }
+            </div>
+        }
+    }
+</div>

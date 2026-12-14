@@ -21,13 +21,21 @@ public static class ApiKeysViewModelMapper
 
     public const string PermissionsNotSupported = "N/A";
 
+    /// <summary>Valgene i filteret Udløber inden for (dage). Dashboardets vindue bruger de samme.</summary>
+    public static readonly int[] ExpiresWithinChoices = [7, 14, 30, 60, 90];
+
+    /// <summary>Et gyldigt valg i filteret Udløber inden for, ellers null.</summary>
+    public static int? NormalizeExpiresWithin(int? days) => days is { } value && ExpiresWithinChoices.Contains(value) ? value : null;
+
     public static SearchRemoteKeysDto ToSearchRemoteKeysDto(
-        string? q, Guid? serviceId, Guid? consumerId, KeyStatus? status, int page, int pageSize, ServiceAccessDto access, DateTime now) => new()
+        string? q, Guid? serviceId, Guid? consumerId, KeyStatus? status, int page, int pageSize, ServiceAccessDto access, DateTime now,
+        int? expiresWithin = null) => new()
     {
         Text = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
         ServiceId = serviceId,
         ConsumerId = consumerId,
         Status = status,
+        ExpiresBefore = NormalizeExpiresWithin(expiresWithin) is { } days ? now.AddDays(days) : null,
         Page = Math.Max(1, page),
         PageSize = pageSize,
         Access = access,
@@ -41,6 +49,9 @@ public static class ApiKeysViewModelMapper
         ServiceId = search.ServiceId,
         ConsumerId = search.ConsumerId,
         Status = search.Status,
+        ExpiresWithin = search.ExpiresBefore is { } before ? (int)Math.Round((before - search.Now).TotalDays) : null,
+        ExpiresWithinOptions = [.. ExpiresWithinChoices.Select(x => Option(
+            x.ToString(CultureInfo.InvariantCulture), $"{x} dage", search.ExpiresBefore is { } b && (int)Math.Round((b - search.Now).TotalDays) == x))],
         ServiceOptions = [.. options.Services.Select(x => Option(x.Id.ToString(), ServiceText(x.Name, x.Environment), x.Id == search.ServiceId))],
         ConsumerOptions = [.. options.Consumers.Select(x => Option(x.Id.ToString(), x.Name, x.Id == search.ConsumerId))],
         StatusOptions = [.. Enum.GetValues<KeyStatus>().Select(x => Option(x.ToString(), x.GetDisplayName(), x == search.Status))],

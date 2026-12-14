@@ -80,6 +80,8 @@ using keymaster.Managers.Mail;
 using keymaster.Managers.Mail.Interfaces;
 using keymaster.Managers.Notifications;
 using keymaster.Managers.Notifications.Interfaces;
+using keymaster.Managers.Dashboard;
+using keymaster.Managers.Dashboard.Interfaces;
 using keymaster.Repositories.EmailTemplates;
 using keymaster.Repositories.EmailTemplates.Interfaces;
 using keymaster.Repositories.NotificationJobs;
@@ -321,6 +323,7 @@ builder.Services.AddScoped<IIncidentManager, IncidentManager>();
 builder.Services.AddScoped<IAlarmManager, AlarmManager>();
 builder.Services.AddScoped<IMailManager, MailManager>();
 builder.Services.AddScoped<INotificationManager, NotificationManager>();
+builder.Services.AddScoped<IDashboardManager, DashboardManager>();
 
 // Eksterne services
 // KeyController-adapteren bruger den navngivne klient OutboundClients.KeyController (registreret ovenfor) og får

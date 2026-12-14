@@ -12,6 +12,9 @@ public class SearchRemoteKeysDto
     public Guid? ConsumerId { get; set; }
     public KeyStatus? Status { get; set; }
 
+    /// <summary>Kun nøgler med en udløbsdato senest dette tidspunkt. Sorterer efter udløb (de første først).</summary>
+    public DateTime? ExpiresBefore { get; set; }
+
     /// <summary>Tidspunktet, udløb sammenlignes med.</summary>
     public DateTime Now { get; set; }
 

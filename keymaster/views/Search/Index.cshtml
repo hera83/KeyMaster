@@ -1,0 +1,71 @@
+@model keymaster.ViewModels.Search.IndexSearchViewModel
+@{
+    ViewData["Title"] = "Søgning";
+}
+<km-page-header title="Søgning" description="Søg i services, API-nøgler, forbrugere og hændelser, du har adgang til." />
+
+<section class="card">
+    <form asp-action="Index" method="get" role="search" class="toolbar labeled" aria-label="Søg i KeyMaster">
+        <div class="toolbar-field search-field">
+            <label for="search-q">Søg efter</label>
+            <input type="search" id="search-q" name="q" value="@Model.Q" maxlength="@Model.MaxLength" placeholder="Navn, beskrivelse, e-mail eller nøgle-preview" />
+        </div>
+        <div class="toolbar-actions">
+            <button type="submit" class="btn primary"><km-icon name="search" />Søg</button>
+        </div>
+    </form>
+
+    @if (Model.TooShort)
+    {
+        <km-alert tone="info" title="Skriv lidt mere">Skriv mindst @Model.MinLength tegn for at søge.</km-alert>
+    }
+    else if (!Model.Searched)
+    {
+        <km-state kind="empty" title="Hvad leder du efter?" icon="search">
+            Søgningen finder services, API-nøgler, forbrugere og hændelser på de services, du har adgang til.
+        </km-state>
+    }
+    else if (Model.Total == 0)
+    {
+        <km-state kind="empty" title="@($"Ingen resultater for \"{Model.Q}\"")" icon="search">
+            Prøv et andet ord eller en del af navnet. Der søges kun på services, du har adgang til.
+        </km-state>
+    }
+    else
+    {
+        <p class="muted small" role="status">@(Model.Total == 1 ? "1 resultat" : $"{Model.Total} resultater") for "@Model.Q".</p>
+    }
+</section>
+
+@foreach (var group in Model.Groups)
+{
+    <section class="card search-group" aria-labelledby="search-@group.Id">
+        <div class="card-head">
+            <h2 id="search-@group.Id"><km-icon name="@group.Icon" />@group.Title <span class="pillcount">@group.Total</span></h2>
+            @if (group.Total > group.Items.Count)
+            {
+                <a asp-controller="@group.ListController" asp-action="Index" asp-all-route-data="group.ListRoute">Vis alle @group.Total</a>
+            }
+            else
+            {
+                <a asp-controller="@group.ListController" asp-action="Index" asp-all-route-data="group.ListRoute">Åbn listen</a>
+            }
+        </div>
+        @foreach (var item in group.Items)
+        {
+            <div class="event">
+                <div class="body">
+                    <a class="strong" asp-controller="@item.Controller" asp-action="Details" asp-route-id="@item.Id">@item.Title</a>
+                    @if (!string.IsNullOrWhiteSpace(item.Detail))
+                    {
+                        <small class="muted">@item.Detail</small>
+                    }
+                </div>
+                @if (item.BadgeText is not null)
+                {
+                    <div class="aside"><km-badge tone="@item.BadgeTone">@item.BadgeText</km-badge></div>
+                }
+            </div>
+        }
+    </section>
+}

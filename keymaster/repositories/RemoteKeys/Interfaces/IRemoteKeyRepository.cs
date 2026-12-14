@@ -29,6 +29,12 @@ public interface IRemoteKeyRepository
     Task<RemoteKeySearchResultDto> SearchAsync(SearchRemoteKeysDto search, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Antal aktive nøgler pr. service (samme regel som status Aktiv i <see cref="SearchAsync"/>). Hver nøgle tælles én gang,
+    /// også når den bruges til både REST og MCP. Services uden aktive nøgler er ikke med.
+    /// </summary>
+    Task<Dictionary<Guid, int>> CountActiveByServiceAsync(IReadOnlyCollection<Guid> serviceIds, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Skriver én nøgle, som servicen netop har svaret med (efter en handling i KeyMaster), og markerer den som til stede.
     /// Kaldes kun med servicens eget svar og under servicens lease, så synkroniseringen ikke skriver samtidig.
     /// </summary>

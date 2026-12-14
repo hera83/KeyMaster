@@ -41,12 +41,6 @@ public partial class MonitoringManager(
 
     public const int RecentResultCount = 50;
 
-    /// <summary>
-    /// De kontroller, der tæller med i tilgængeligheden. TLS kører kun én gang i døgnet, og MCP-kataloget og tool-testen
-    /// måler indhold frem for tilgængelighed, så de tæller ikke.
-    /// </summary>
-    private static readonly MonitorCheckKind[] AvailabilityKinds =
-        [MonitorCheckKind.KeyController, MonitorCheckKind.RestHealth, MonitorCheckKind.RestSynthetic, MonitorCheckKind.McpProtocol];
 
     public async Task<int> EnsureChecksAsync(int limit, CancellationToken cancellationToken = default)
     {
@@ -322,7 +316,7 @@ public partial class MonitoringManager(
         var services = await serviceRepository.GetManyAsync(ids, cancellationToken);
         var checksByService = (await checkRepository.GetByServicesAsync(ids, cancellationToken)).ToLookup(x => x.ServiceId);
         var toolTests = await toolTestRepository.CountEnabledAsync(ids, cancellationToken);
-        var statuses = services.ToDictionary(x => x.Id, x => Interfaces(x, checksByService[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
+        var statuses = services.ToDictionary(x => x.Id, x => MonitorStatusBuilder.Interfaces(x, checksByService[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
         var stale = services.Count(service => service.Status == ServiceStatus.Active && checksByService[service.Id].Any(check =>
             check.Enabled && check.LastRunAt is { } lastRunAt && check.LastStatus is not (null or MonitorStatus.NotConfigured) &&
             MonitorRules.IsStale(lastRunAt.AsUtc(), check.IntervalSeconds, check.TimeoutSeconds, now)));
@@ -360,7 +354,7 @@ public partial class MonitoringManager(
         var page = Math.Max(1, query.Page);
         var pageItems = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
-        var firstHour = HourStart(now).AddHours(-23);
+        var firstHour = MonitorStatusBuilder.HourStart(now).AddHours(-23);
         var aggregatesByService = (await checkRepository.GetAggregatesAsync(
             pageItems.Select(x => x.Id).ToList(), MonitorPeriod.Hour, firstHour, cancellationToken)).ToLookup(x => x.ServiceId);
 
@@ -368,7 +362,7 @@ public partial class MonitoringManager(
         {
             Items = pageItems.Select(service =>
             {
-                var hours = Bars(aggregatesByService[service.Id], firstHour, 24, TimeSpan.FromHours(1));
+                var hours = MonitorStatusBuilder.Bars(aggregatesByService[service.Id], firstHour, 24, TimeSpan.FromHours(1));
                 return new MonitoringOverviewItemDto
                 {
                     ServiceId = service.Id,
@@ -379,7 +373,7 @@ public partial class MonitoringManager(
                     ServiceStatus = service.Status,
                     Interfaces = statuses[service.Id],
                     Hours = hours,
-                    Availability24h = Availability(hours)
+                    Availability24h = MonitorStatusBuilder.Availability(hours)
                 };
             }).ToList(),
             TotalCount = ordered.Count,
@@ -403,23 +397,23 @@ public partial class MonitoringManager(
         var now = Now();
         var checks = await checkRepository.GetByServiceAsync(serviceId, cancellationToken);
         var toolTests = (await toolTestRepository.CountEnabledAsync([serviceId], cancellationToken)).GetValueOrDefault(serviceId);
-        var firstHour = HourStart(now).AddHours(-23);
-        var firstDay = DayStart(now).AddDays(-29);
+        var firstHour = MonitorStatusBuilder.HourStart(now).AddHours(-23);
+        var firstDay = MonitorStatusBuilder.DayStart(now).AddDays(-29);
         var hourAggregates = await checkRepository.GetAggregatesAsync([serviceId], MonitorPeriod.Hour, firstHour, cancellationToken);
         var dayAggregates = await checkRepository.GetAggregatesAsync([serviceId], MonitorPeriod.Day, firstDay, cancellationToken);
-        var hours = Bars(hourAggregates, firstHour, 24, TimeSpan.FromHours(1));
-        var days = Bars(dayAggregates, firstDay, 30, TimeSpan.FromDays(1));
-        var upRows = hourAggregates.Where(x => AvailabilityKinds.Contains(x.Kind)).ToList();
+        var hours = MonitorStatusBuilder.Bars(hourAggregates, firstHour, 24, TimeSpan.FromHours(1));
+        var days = MonitorStatusBuilder.Bars(dayAggregates, firstDay, 30, TimeSpan.FromDays(1));
+        var upRows = hourAggregates.Where(x => MonitorStatusBuilder.AvailabilityKinds.Contains(x.Kind)).ToList();
         var upCount = upRows.Sum(x => x.Online + x.Degraded);
 
         return new ServiceMonitoringDto
         {
             Service = service,
-            Checks = CheckStatuses(service, checks, toolTests, now),
-            Interfaces = Interfaces(service, checks, toolTests, now),
+            Checks = MonitorStatusBuilder.CheckStatuses(service, checks, toolTests, now),
+            Interfaces = MonitorStatusBuilder.Interfaces(service, checks, toolTests, now),
             Hours = hours,
-            Availability24h = Availability(hours),
-            Availability30d = Availability(days),
+            Availability24h = MonitorStatusBuilder.Availability(hours),
+            Availability30d = MonitorStatusBuilder.Availability(days),
             AverageDurationMs24h = upCount == 0 ? null : upRows.Sum(x => x.SuccessDurationMsSum) / upCount,
             RecentResults = await checkRepository.GetRecentResultsAsync(serviceId, null, RecentResultCount, cancellationToken),
             Worker = await GetWorkerStatusAsync(cancellationToken)
@@ -437,7 +431,7 @@ public partial class MonitoringManager(
         var services = await serviceRepository.GetManyAsync(serviceIds, cancellationToken);
         var checks = (await checkRepository.GetByServicesAsync(serviceIds, cancellationToken)).ToLookup(x => x.ServiceId);
         var toolTests = await toolTestRepository.CountEnabledAsync(serviceIds, cancellationToken);
-        return services.ToDictionary(x => x.Id, x => Interfaces(x, checks[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
+        return services.ToDictionary(x => x.Id, x => MonitorStatusBuilder.Interfaces(x, checks[x.Id].ToList(), toolTests.GetValueOrDefault(x.Id), now));
     }
 
     public async Task<UpdateCheckSettingsResultDto> UpdateCheckSettingsAsync(
@@ -494,11 +488,11 @@ public partial class MonitoringManager(
     public async Task<RetentionResultDto> AggregateAndCleanAsync(CancellationToken cancellationToken = default)
     {
         var now = Now();
-        var currentHour = HourStart(now);
+        var currentHour = MonitorStatusBuilder.HourStart(now);
         DateTime? from = (await checkRepository.GetLatestAggregateStartAsync(MonitorPeriod.Hour, cancellationToken))?.AsUtc();
         if (from is null && await checkRepository.GetEarliestResultAtAsync(cancellationToken) is { } earliest)
         {
-            from = HourStart(earliest.AsUtc());
+            from = MonitorStatusBuilder.HourStart(earliest.AsUtc());
         }
 
         var hoursAggregated = 0;
@@ -511,7 +505,7 @@ public partial class MonitoringManager(
             {
                 var hourAggregates = await checkRepository.SummarizeHourAsync(hour, cancellationToken);
                 await checkRepository.ReplaceAggregatesAsync(MonitorPeriod.Hour, hour, hourAggregates, cancellationToken);
-                days.Add(DayStart(hour));
+                days.Add(MonitorStatusBuilder.DayStart(hour));
                 hoursAggregated++;
             }
 
@@ -536,75 +530,6 @@ public partial class MonitoringManager(
             AggregatesDeleted = aggregatesDeleted
         };
     }
-
-    private static List<CheckStatusDto> CheckStatuses(ServiceDto service, List<MonitorCheckDto> checks, int toolTests, DateTime now)
-    {
-        var hasMonitorKey = service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null;
-        return MonitorDefaults.Kinds.Select(kind =>
-        {
-            var check = checks.FirstOrDefault(x => x.Kind == kind);
-            var target = MonitorTargets.Resolve(service, kind, check?.Path, toolTests);
-            return new CheckStatusDto
-            {
-                Kind = kind,
-                Check = check,
-                Display = MonitorRules.Display(service.Status, check, target, now),
-                TargetUrl = target.Url?.GetLeftPart(UriPartial.Path),
-                HasMonitorKey = hasMonitorKey
-            };
-        }).ToList();
-    }
-
-    private static InterfaceStatusDto Interfaces(ServiceDto service, List<MonitorCheckDto> checks, int toolTests, DateTime now)
-    {
-        var statuses = CheckStatuses(service, checks, toolTests, now).ToDictionary(x => x.Kind, x => x.Display);
-        var rest = MonitorRules.Worst(statuses[MonitorCheckKind.RestHealth], statuses[MonitorCheckKind.RestSynthetic]);
-        var mcp = MonitorRules.Worst(statuses[MonitorCheckKind.McpProtocol], statuses[MonitorCheckKind.McpDiscovery], statuses[MonitorCheckKind.McpToolTest]);
-
-        return new InterfaceStatusDto
-        {
-            ServiceId = service.Id,
-            KeyController = statuses[MonitorCheckKind.KeyController],
-            Rest = rest,
-            Mcp = mcp,
-            Tls = statuses[MonitorCheckKind.Tls],
-            Overall = MonitorRules.Worst(statuses[MonitorCheckKind.KeyController], rest, mcp, statuses[MonitorCheckKind.Tls]),
-            CertificateNotAfter = checks.FirstOrDefault(x => x.Kind == MonitorCheckKind.Tls)?.CertificateNotAfter?.AsUtc()
-        };
-    }
-
-    private static List<AvailabilityBarDto> Bars(IEnumerable<MonitorAggregateDto> aggregates, DateTime first, int count, TimeSpan step)
-    {
-        var byStart = aggregates
-            .Where(x => AvailabilityKinds.Contains(x.Kind))
-            .GroupBy(x => x.PeriodStart.AsUtc())
-            .ToDictionary(x => x.Key, x => x.ToList());
-
-        return Enumerable.Range(0, count).Select(i =>
-        {
-            var start = first + step * i;
-            var rows = byStart.GetValueOrDefault(start) ?? [];
-            return new AvailabilityBarDto
-            {
-                Start = start,
-                Total = rows.Sum(x => x.Total),
-                Up = rows.Sum(x => x.Online + x.Degraded),
-                Failed = rows.Sum(x => x.Failed),
-                Unknown = rows.Sum(x => x.Unknown)
-            };
-        }).ToList();
-    }
-
-    private static double? Availability(List<AvailabilityBarDto> bars)
-    {
-        var up = bars.Sum(x => x.Up);
-        var failed = bars.Sum(x => x.Failed);
-        return up + failed == 0 ? null : 100.0 * up / (up + failed);
-    }
-
-    private static DateTime HourStart(DateTime value) => new(value.Year, value.Month, value.Day, value.Hour, 0, 0, DateTimeKind.Utc);
-
-    private static DateTime DayStart(DateTime value) => new(value.Year, value.Month, value.Day, 0, 0, 0, DateTimeKind.Utc);
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 

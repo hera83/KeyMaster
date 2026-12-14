@@ -6,6 +6,9 @@
     var displayName = User.FindFirst(UserClaimTypes.DisplayName)?.Value ?? User.Identity?.Name ?? string.Empty;
     var roleName = UserPrincipalFactory.GetRole(User)?.GetDisplayName() ?? "Ukendt rolle";
     var returnUrl = Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
+    var searchText = string.Equals(ViewContext.RouteData.Values["controller"] as string, "Search", StringComparison.OrdinalIgnoreCase)
+        ? Context.Request.Query["q"].ToString()
+        : string.Empty;
 }
 <!DOCTYPE html>
 <html lang="da" data-theme="@theme">
@@ -37,6 +40,12 @@
                     <span>@title</span>
                 </div>
                 <div class="head-actions">
+                    <form class="head-search" asp-controller="Search" asp-action="Index" method="get" role="search">
+                        <label for="global-search" class="visually-hidden">Søg i KeyMaster</label>
+                        <km-icon name="search" />
+                        <input type="search" id="global-search" name="q" value="@searchText" maxlength="100" placeholder="Søg i KeyMaster…" autocomplete="off" />
+                    </form>
+                    <a class="iconbtn head-search-link" asp-controller="Search" asp-action="Index" aria-label="Søg i KeyMaster" title="Søg"><km-icon name="search" /></a>
                     <details class="menu" data-menu="theme">
                         <summary class="iconbtn" aria-label="Tema: @ThemePreference.DisplayName(theme)" title="Tema"><km-icon name="@ThemePreference.Icon(theme)" /></summary>
                         <div class="menu-panel">

@@ -57,6 +57,16 @@
                         }
                     </select>
                 </div>
+                <div class="toolbar-field">
+                    <label for="keys-expires">Udløber inden for</label>
+                    <select id="keys-expires" name="expiresWithin">
+                        <option value="">Alle</option>
+                        @foreach (var option in Model.ExpiresWithinOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                        }
+                    </select>
+                </div>
                 <div class="toolbar-actions">
                     <button type="submit" class="btn primary"><km-icon name="filter" />Filtrér</button>
                     @if (Model.HasFilter)
