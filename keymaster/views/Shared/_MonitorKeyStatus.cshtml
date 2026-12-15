@@ -1,0 +1,27 @@
+@model keymaster.ViewModels.Shared.MonitorKeyActionViewModel
+@* Hvilken nøgle overvågningen bruger. Kun navn og preview, aldrig værdien. *@
+<div class="kv">
+    <div>
+        <small>Overvågningen bruger</small>
+        @if (Model.Key is { } key)
+        {
+            <span>
+                <a asp-controller="ApiKeys" asp-action="Details" asp-route-id="@key.KeyId">@key.Name</a>
+                <span class="mono">@key.KeyPreview</span>
+                <km-badge tone="@key.StatusTone">@key.StatusText</km-badge>
+            </span>
+        }
+        else if (Model.HasMonitorKey)
+        {
+            <span>En nøgle, der er sat i hånden</span>
+        }
+        else
+        {
+            <span><km-badge tone="gray">Ingen overvågningsnøgle</km-badge></span>
+        }
+    </div>
+    @if (Model.Key is { } changed)
+    {
+        <div><small>Skiftet på servicen</small><span><km-time value="@changed.ChangedAt" /></span></div>
+    }
+</div>

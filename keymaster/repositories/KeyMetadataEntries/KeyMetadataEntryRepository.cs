@@ -31,6 +31,13 @@ public class KeyMetadataEntryRepository(KeyMasterDbContext dbContext) : IKeyMeta
                 .SetProperty(x => x.OutcomeNote, (string?)null)
                 .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), cancellationToken);
 
+    public Task<KeyMetadataEntryDto?> GetSystemKeyAsync(Guid serviceId, CancellationToken cancellationToken = default) =>
+        dbContext.KeyMetadataEntries.AsNoTracking()
+            .Where(x => x.ServiceId == serviceId && x.IsSystemKey && x.RemoteKeyId != null)
+            .OrderByDescending(x => x.UpdatedAt)
+            .Select(KeyMetadataEntryMapper.ToDtoExpression)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task SetSystemKeyAsync(Guid serviceId, Guid remoteKeyId, CancellationToken cancellationToken = default)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);

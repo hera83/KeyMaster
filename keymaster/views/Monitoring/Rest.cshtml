@@ -70,17 +70,23 @@
                 {
                     <p class="small">@Model.Synthetic.Status.Message</p>
                 }
-                @if (!Model.HasMonitorKey)
+                @if (!Model.HasMonitorKey || Model.MonitorKeyRejected)
                 {
-                    <km-alert tone="info">
-                        Testen kræver en overvågningsnøgle.
-                        @if (Model.IsAdministrator)
+                    <km-alert tone="@(Model.HasMonitorKey ? "warning" : "info")">
+                        @(Model.HasMonitorKey
+                            ? "Servicen afviser overvågningsnøglen (401 eller 403). Den kan være udløbet, deaktiveret eller skiftet på servicen."
+                            : "Testen kræver en overvågningsnøgle.")
+                        @if (Model.MonitorKey.CanChange)
                         {
-                            <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@header.Id">Opret den på fanen API-nøgler</a>
+                            <div class="actions-row"><partial name="_MonitorKeyAction" model="Model.MonitorKey" /></div>
+                        }
+                        else if (Model.IsAdministrator)
+                        {
+                            <a asp-controller="Services" asp-action="Details" asp-route-id="@header.Id">Skift den på Overblik</a>
                         }
                         else
                         {
-                            <span>En administrator opretter den på fanen API-nøgler.</span>
+                            <span>En administrator skifter den på servicens Overblik.</span>
                         }
                     </km-alert>
                 }

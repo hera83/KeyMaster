@@ -3,6 +3,7 @@ using keymaster.Extensions;
 using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Time;
 using keymaster.Managers.Incidents.Interfaces;
+using keymaster.Managers.Keys.Interfaces;
 using keymaster.Managers.Mcp.Dtos;
 using keymaster.Managers.Mcp.Interfaces;
 using keymaster.Managers.Monitoring.Dtos;
@@ -24,6 +25,7 @@ public class MonitoringController(
     IMonitoringManager monitoringManager,
     IMcpManager mcpManager,
     IIncidentManager incidentManager,
+    IKeyManager keyManager,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
     DisplayTimeZone displayTimeZone) : Controller
@@ -64,7 +66,9 @@ public class MonitoringController(
             return denied;
         }
 
-        return View(monitoring!.ToRestMonitoringViewModel(await CanOperateAsync(), await IsAdministratorAsync()));
+        var monitorKey = await keyManager.GetMonitorKeyAsync(id, cancellationToken);
+        return View(monitoring!.ToRestMonitoringViewModel(
+            await CanOperateAsync(), await IsAdministratorAsync(), monitorKey, Url.Action(nameof(Rest), new { id })));
     }
 
     /// <summary>Servicens side, fanen MCP: status, diagnostik, katalog og tool-tests.</summary>
@@ -78,9 +82,14 @@ public class MonitoringController(
         }
 
         var catalog = await mcpManager.GetCatalogAsync(id, cancellationToken);
-        return catalog is null
-            ? NotFound()
-            : View(monitoring!.ToMcpMonitoringViewModel(catalog, await CanOperateAsync(), await IsAdministratorAsync()));
+        if (catalog is null)
+        {
+            return NotFound();
+        }
+
+        var monitorKey = await keyManager.GetMonitorKeyAsync(id, cancellationToken);
+        return View(monitoring!.ToMcpMonitoringViewModel(
+            catalog, await CanOperateAsync(), await IsAdministratorAsync(), monitorKey, Url.Action(nameof(Mcp), new { id })));
     }
 
     /// <summary>Inspicér MCP-tool: metadata og skemaer fra det seneste katalog og formularen til tool-testen.</summary>

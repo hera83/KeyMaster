@@ -65,7 +65,8 @@
     @if (Model.IsSystemKey)
     {
         <km-alert tone="info" title="KeyMasters overvågningsnøgle">
-            KeyMaster bruger nøglen til at overvåge REST og MCP. Værdien ligger krypteret i secret store og vises aldrig. Rotation gemmer den nye værdi i secret store.
+            KeyMaster bruger nøglen til at overvåge REST og MCP. Værdien ligger krypteret i secret store og vises aldrig.
+            Den skiftes nemmest med <a asp-controller="Services" asp-action="Details" asp-route-id="@Model.ServiceId">Skift overvågningsnøgle</a> på servicens Overblik.
         </km-alert>
     }
 

@@ -65,29 +65,21 @@
         }
     </section>
 
-    @if (Model.CanCreateMonitorKey || Model.HasMonitorKey)
+    @if (Model.MonitorKey.IsAdministrator || Model.MonitorKey.HasMonitorKey)
     {
+        var monitorKey = Model.MonitorKey;
         <km-card title="Overvågningsnøgle">
-            <p>
-                KeyMaster bruger en almindelig nøgle på servicen til at overvåge REST og MCP. Det er den eneste nøgle, KeyMaster gemmer, og den ligger krypteret i secret store.
-                @if (Model.HasMonitorKey)
-                {
-                    <span>Servicen har en overvågningsnøgle@(Model.MonitorKeyIsSystemKey ? ", som KeyMaster har oprettet (markeret Overvågningsnøgle i tabellen)" : ", som er sat i hånden")</span>
-                }
-                else
-                {
-                    <span>Servicen har ingen overvågningsnøgle endnu.</span>
-                }
-            </p>
-            @if (Model.CanCreateMonitorKey)
+            <p>KeyMaster bruger en almindelig nøgle på servicen til at overvåge REST og MCP. Det er den eneste nøgle, KeyMaster gemmer, og den ligger krypteret i secret store.</p>
+            <partial name="_MonitorKeyStatus" model="monitorKey" />
+            @if (monitorKey.IsAdministrator)
             {
                 <div class="actions-row">
-                    <km-confirm action="@Url.Action("CreateMonitorKey", new { id = header.Id })"
-                                button-text="@(Model.HasMonitorKey ? "Opret ny overvågningsnøgle" : "Opret overvågningsnøgle")" button-icon="monitor" button-class="btn"
-                                title="Opret overvågningsnøgle"
-                                consequence="@($"KeyMaster opretter nøglen \"KeyMaster overvågning\" på {header.Name} og gemmer værdien i secret store. Værdien vises ikke.{(Model.HasMonitorKey ? " Den nuværende overvågningsnøgle bliver erstattet i KeyMaster, men den findes stadig på servicen, indtil den tilbagekaldes." : "")}")"
-                                confirm-text="Opret" tone="primary" />
+                    <partial name="_MonitorKeyAction" model="monitorKey" />
                 </div>
+                @if (monitorKey.UnavailableReason is not null)
+                {
+                    <p class="muted small">@monitorKey.UnavailableReason Du kan i stedet indsætte en nøgle i hånden.</p>
+                }
             }
         </km-card>
     }

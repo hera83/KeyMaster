@@ -17,6 +17,9 @@ public interface IKeyMetadataEntryRepository
     /// <summary>Fjerner beskeden fra seneste afstemning (fx efter en ny rotation, der gav en værdi, brugeren har set).</summary>
     Task ClearOutcomeNoteAsync(Guid remoteKeyId, CancellationToken cancellationToken = default);
 
+    /// <summary>Servicens systemnøgle (overvågningsnøglen, som KeyMaster har oprettet), eller null.</summary>
+    Task<KeyMetadataEntryDto?> GetSystemKeyAsync(Guid serviceId, CancellationToken cancellationToken = default);
+
     /// <summary>Gør nøglen til servicens systemnøgle (overvågningsnøglen). Andre nøgler på servicen mister markeringen.</summary>
     Task SetSystemKeyAsync(Guid serviceId, Guid remoteKeyId, CancellationToken cancellationToken = default);
 

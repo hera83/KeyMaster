@@ -28,17 +28,28 @@
     }
     else
     {
-        @if (!Model.HasMonitorKey)
+        @if (!Model.HasMonitorKey || Model.MonitorKeyRejected)
         {
-            <km-alert tone="warning" title="Overvågningsnøglen mangler">
-                MCP-serveren kræver en API-nøgle i x-api-key. Overvågningen bruger KeyMasters overvågningsnøgle.
-                @if (Model.IsAdministrator)
+            <km-alert tone="warning" title="@(Model.HasMonitorKey ? "Servicen afviser overvågningsnøglen" : "Overvågningsnøglen mangler")">
+                @if (Model.HasMonitorKey)
                 {
-                    <a asp-controller="ApiKeys" asp-action="Service" asp-route-id="@header.Id">Opret den på fanen API-nøgler</a>
+                    <span>MCP-serveren svarer 401 eller 403 på KeyMasters overvågningsnøgle. Den kan være udløbet, deaktiveret eller skiftet på servicen.</span>
                 }
                 else
                 {
-                    <span>En administrator opretter den på fanen API-nøgler.</span>
+                    <span>MCP-serveren kræver en API-nøgle i x-api-key. Overvågningen bruger KeyMasters overvågningsnøgle.</span>
+                }
+                @if (Model.MonitorKey.CanChange)
+                {
+                    <div class="actions-row"><partial name="_MonitorKeyAction" model="Model.MonitorKey" /></div>
+                }
+                else if (Model.IsAdministrator)
+                {
+                    <a asp-controller="Services" asp-action="Details" asp-route-id="@header.Id">Skift den på Overblik</a>
+                }
+                else
+                {
+                    <span>En administrator skifter den på servicens Overblik.</span>
                 }
             </km-alert>
         }

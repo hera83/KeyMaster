@@ -11,6 +11,7 @@
 | `GetByRemoteKeyAsync(Guid remoteKeyId)` | Oplysningerne om nøglen, eller `null`. |
 | `SaveAsync(Guid serviceId, Guid remoteKeyId, SaveKeyMetadataDto dto)` | Gemmer forbruger, e-mails og noter (opretter rækken, hvis den mangler) og nulstiller beskeden fra seneste afstemning. |
 | `ClearOutcomeNoteAsync(Guid remoteKeyId)` | Fjerner beskeden fra seneste afstemning, fx efter en ny rotation. |
+| `GetSystemKeyAsync(Guid serviceId)` | Servicens systemnøgle (overvågningsnøglen, som KeyMaster har oprettet), eller `null`. Der er højst én, fordi `SetSystemKeyAsync` fjerner markeringen fra de andre. |
 | `SetSystemKeyAsync(Guid serviceId, Guid remoteKeyId)` | Gør nøglen til servicens systemnøgle i én transaktion. De andre nøgler på servicen mister markeringen. |
 | `ClearSystemKeyAsync(Guid serviceId)` | Fjerner markeringen fra servicens nøgler. Antal ændrede. |
 | `MarkRevokedAsync(Guid serviceId, Guid remoteKeyId, DateTime revokedAt)` | Markerer nøglen som tilbagekaldt. Den er ikke længere systemnøgle. |

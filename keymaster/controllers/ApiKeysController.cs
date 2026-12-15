@@ -60,7 +60,9 @@ public class ApiKeysController(
         var access = await serviceAccess.GetAsync(User, cancellationToken);
         var search = ApiKeysViewModelMapper.ToSearchRemoteKeysDto(null, id, null, null, page, PageSize, access, Now());
         var list = await keyManager.SearchAsync(search, cancellationToken);
-        return View(service!.ToServiceApiKeysViewModel(list, await CanManageAsync(), await IsAdministratorAsync(), displayTimeZone, Now()));
+        var monitorKey = await keyManager.GetMonitorKeyAsync(id, cancellationToken);
+        return View(service!.ToServiceApiKeysViewModel(
+            list, monitorKey, await CanManageAsync(), await IsAdministratorAsync(), displayTimeZone, Now(), Url.Action(nameof(Service), new { id, page })));
     }
 
     [HttpGet]
@@ -410,12 +412,13 @@ public class ApiKeysController(
     }
 
     /// <summary>
-    /// Opretter KeyMasters overvågningsnøgle på servicen. Værdien gemmes i secret store som servicens overvågningsnøgle og vises aldrig.
+    /// Skift overvågningsnøgle: KeyMaster roterer sin egen overvågningsnøgle på servicen eller opretter den. Værdien gemmes
+    /// i secret store og vises aldrig. returnUrl (query) sender tilbage til en lokal side, fx Overblik eller fanen MCP.
     /// </summary>
     [HttpPost]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
-    [RequireRecentAuthentication(ReturnAction = nameof(Service), KeepId = true)]
-    public async Task<IActionResult> CreateMonitorKey(Guid id, CancellationToken cancellationToken)
+    [RequireRecentAuthentication(ReturnAction = nameof(Service), KeepId = true, AllowReturnUrl = true)]
+    public async Task<IActionResult> ChangeMonitorKey(Guid id, [FromQuery] string? returnUrl, CancellationToken cancellationToken)
     {
         var (_, denied) = await GetAuthorizedServiceAsync(id, cancellationToken);
         if (denied is not null)
@@ -423,7 +426,7 @@ public class ApiKeysController(
             return denied;
         }
 
-        var result = await keyManager.CreateMonitorKeyAsync(id, cancellationToken);
+        var result = await keyManager.ChangeMonitorKeyAsync(id, cancellationToken);
         if (result.Status == KeyActionStatus.NotFound)
         {
             return NotFound();
@@ -438,7 +441,7 @@ public class ApiKeysController(
             TempData.SetError(result.Message);
         }
 
-        return RedirectToAction(nameof(Service), new { id });
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Service), new { id });
     }
 
     private IActionResult ToDetails(KeyActionResultDto result, Guid id)

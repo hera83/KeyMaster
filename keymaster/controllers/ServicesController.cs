@@ -5,6 +5,7 @@ using keymaster.Infrastructure.Authentication;
 using keymaster.Infrastructure.Outbound;
 using keymaster.Infrastructure.Workers;
 using keymaster.Managers.Incidents.Interfaces;
+using keymaster.Managers.Keys.Interfaces;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.KeySync.Interfaces;
 using keymaster.Managers.Monitoring.Interfaces;
@@ -32,6 +33,7 @@ public class ServicesController(
     IMonitoringManager monitoringManager,
     IIncidentManager incidentManager,
     INotificationManager notificationManager,
+    IKeyManager keyManager,
     WorkerSettings workerSettings,
     ServiceAccess serviceAccess,
     IAuthorizationService authorizationService,
@@ -63,7 +65,9 @@ public class ServicesController(
         }
 
         var statuses = await monitoringManager.GetInterfaceStatusesAsync([id], cancellationToken);
-        return View(service!.ToDetailsServicesViewModel(await CanManageAsync(), statuses.GetValueOrDefault(id)));
+        var monitorKey = await keyManager.GetMonitorKeyAsync(id, cancellationToken);
+        return View(service!.ToDetailsServicesViewModel(
+            await CanManageAsync(), statuses.GetValueOrDefault(id), monitorKey, Url.Action(nameof(Details), new { id })));
     }
 
     /// <summary>Fanen KeyController: forbindelse, Master Key, seneste test og synkronisering.</summary>
@@ -390,7 +394,7 @@ public class ServicesController(
             return denied;
         }
 
-        return service!.Status == ServiceStatus.Archived ? ArchivedRedirect(service) : View(service.ToMonitorKeyServicesViewModel());
+        return service!.Status == ServiceStatus.Archived ? ArchivedRedirect(service) : View(await MonitorKeyViewAsync(service, cancellationToken));
     }
 
     [HttpPost]
@@ -406,7 +410,7 @@ public class ServicesController(
 
         if (!ModelState.IsValid)
         {
-            return View(service!.ToMonitorKeyServicesViewModel());
+            return View(await MonitorKeyViewAsync(service!, cancellationToken));
         }
 
         var result = await serviceManager.SetMonitorKeyAsync(id, model.MonitorKey, cancellationToken);
@@ -423,6 +427,11 @@ public class ServicesController(
         TempData.SetSuccess($"Overvågningsnøglen for {ServicesViewModelMapper.Summary(service!)} er gemt.");
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    /// <summary>Siden Overvågningsnøgle med knappen Skift overvågningsnøgle, der sender tilbage til Overblik.</summary>
+    private async Task<MonitorKeyServicesViewModel> MonitorKeyViewAsync(ServiceDto service, CancellationToken cancellationToken) =>
+        service.ToMonitorKeyServicesViewModel(
+            await keyManager.GetMonitorKeyAsync(service.Id, cancellationToken), Url.Action(nameof(Details), new { id = service.Id }));
 
     [HttpPost]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]

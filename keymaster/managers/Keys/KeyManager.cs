@@ -54,6 +54,9 @@ public class KeyManager(
 
     public const string MonitorKeyContactNote = "Bruges af KeyMaster til overvågning af REST og MCP. Roteres og tilbagekaldes fra KeyMaster.";
 
+    /// <summary>Begrundelsen i revisionsloggen, når overvågningsnøglen skiftes med Skift overvågningsnøgle.</summary>
+    public const string MonitorKeyChangeReason = "Skift af overvågningsnøglen";
+
     private const string BusyMessage = "En synkronisering eller en anden ændring af servicens nøgler kører lige nu. Prøv igen om lidt.";
 
     public async Task<KeyListDto> SearchAsync(SearchRemoteKeysDto search, CancellationToken cancellationToken = default) => new()
@@ -343,60 +346,9 @@ public class KeyManager(
             return Result(KeyActionStatus.NotFound, "Nøglen findes ikke.");
         }
 
-        return await WithKeyAsync(key, KeyControllerCapability.RolloverKey, expectedVersion, async context =>
-        {
-            var isSystemKey = context.Metadata?.IsSystemKey == true;
-            var since = Now();
-            var result = await keyControllerService.RolloverKeyAsync(context.Connection, key.RemoteId, cancellationToken);
-
-            if (result.Outcome == KeyControllerOutcome.UnknownOutcome)
-            {
-                await keyMetadataEntryRepository.SetPendingRolloverAsync(context.Service.Id, key.Id, since, cancellationToken);
-                await auditTrail.RecordAsync(Record(context.Service, AuditActions.KeyRotated, AuditResult.Unknown, key.RemoteId.ToString(), key.Name,
-                    $"Ukendt udfald: {result.Message}", reason), cancellationToken);
-                logger.LogWarning("Key rollover on service {ServiceId} has unknown outcome", context.Service.Id);
-                return Result(KeyActionStatus.UnknownOutcome,
-                    "Servicen svarede ikke, så det vides ikke, om nøglen blev roteret. Den gamle værdi kan være holdt op med at virke. " +
-                    "Rotationen gentages ikke automatisk. Synkronisér servicen: KeyMaster afstemmer derefter rotationen.",
-                    key.Id, context.Service.Id, key.Name, result.Outcome);
-            }
-            if (result.Outcome == KeyControllerOutcome.NotFound)
-            {
-                return await RemovedOnServiceAsync(context, cancellationToken);
-            }
-            if (!result.IsSuccess)
-            {
-                await auditTrail.RecordAsync(Record(context.Service, AuditActions.KeyRotated, AuditResult.Failure, key.RemoteId.ToString(), key.Name,
-                    Failure(result), reason), cancellationToken);
-                return Result(KeyActionStatus.Failed, $"Servicen roterede ikke nøglen. Den gamle værdi virker stadig. {Failure(result)}",
-                    key.Id, context.Service.Id, key.Name, result.Outcome);
-            }
-
-            var issued = result.Value!;
-            var updated = await remoteKeyRepository.UpsertAsync(context.Service.Id, ToSnapshotItem(issued), Now(), cancellationToken);
-            await keyMetadataEntryRepository.ClearOutcomeNoteAsync(key.Id, cancellationToken);
-            if (isSystemKey)
-            {
-                await StoreMonitorKeyAsync(context.Service.Id, issued.Key!.Reveal(), cancellationToken);
-            }
-
-            await auditTrail.RecordAsync(Record(context.Service, AuditActions.KeyRotated, AuditResult.Success, key.RemoteId.ToString(), updated.Name,
-                (AuditChanges.Describe(("Preview", key.KeyPreview, updated.KeyPreview)) ?? "Ny værdi") +
-                (isSystemKey ? ". Overvågningsnøglen i secret store er opdateret." : string.Empty), reason), cancellationToken);
-
-            return new KeyActionResultDto
-            {
-                Status = KeyActionStatus.Succeeded,
-                Message = isSystemKey
-                    ? "Overvågningsnøglen er roteret, og den nye værdi er gemt i secret store. Den gamle værdi virker ikke længere."
-                    : "Nøglen er roteret. Den gamle værdi virker ikke længere for REST og MCP.",
-                KeyId = key.Id,
-                ServiceId = context.Service.Id,
-                KeyName = updated.Name,
-                Outcome = result.Outcome,
-                Secret = isSystemKey ? null : issued.Key
-            };
-        }, cancellationToken);
+        return await WithKeyAsync(key, KeyControllerCapability.RolloverKey, expectedVersion,
+            context => RolloverAsync(context.Service, context.Key, context.Metadata?.IsSystemKey == true, context.Connection, reason, cancellationToken),
+            cancellationToken);
     }
 
     public async Task<KeyActionResultDto> RevokeAsync(Guid id, string reason, long expectedVersion, CancellationToken cancellationToken = default)
@@ -469,7 +421,21 @@ public class KeyManager(
             })
         }, cancellationToken);
 
-    public async Task<KeyActionResultDto> CreateMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default)
+    public async Task<MonitorKeyDto?> GetMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default)
+    {
+        var metadata = await keyMetadataEntryRepository.GetSystemKeyAsync(serviceId, cancellationToken);
+        var key = metadata?.RemoteKeyId is { } remoteKeyId ? await remoteKeyRepository.GetByIdAsync(remoteKeyId, cancellationToken) : null;
+        return key is null ? null : new MonitorKeyDto
+        {
+            KeyId = key.Id,
+            Name = key.Name,
+            KeyPreview = key.KeyPreview,
+            Status = RemoteKeyMapper.StatusOf(key.State, key.IsActive, key.ExpiresAt, metadata!.PendingOperation, metadata.RevokedAt, Now()),
+            ChangedAt = key.RolledOverAt ?? key.RemoteCreatedAt
+        };
+    }
+
+    public async Task<KeyActionResultDto> ChangeMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default)
     {
         if (await serviceRepository.GetByIdAsync(serviceId, cancellationToken) is null)
         {
@@ -483,56 +449,52 @@ public class KeyManager(
             {
                 return Result(KeyActionStatus.NotFound, "Servicen findes ikke.");
             }
-            if (ServiceBlocked(service, KeyControllerCapability.CreateKey) is { } blocked)
+
+            // En tidligere oprettelse eller rotation uden svar kan have givet servicen en nøgle. Opret ikke en til, før den er afstemt.
+            var current = await GetMonitorKeyAsync(service.Id, cancellationToken);
+            var pendingCreate = (await keyMetadataEntryRepository.GetPendingAsync(service.Id, cancellationToken))
+                .Any(x => x.RemoteKeyId is null && x.PendingName == MonitorKeyName);
+            if (pendingCreate || current?.Status == KeyStatus.UnknownOutcome)
             {
-                return Result(blocked.Status, blocked.Message, serviceId: service.Id);
+                return Result(KeyActionStatus.Pending,
+                    "En tidligere ændring af overvågningsnøglen fik ikke svar fra servicen. Synkronisér servicen, før nøglen skiftes igen, " +
+                    "så der ikke opstår to overvågningsnøgler.", current?.KeyId, service.Id, current?.Name);
+            }
+
+            // KeyMasters egen nøgle roteres, så servicen kun har én overvågningsnøgle. Kan den ikke bruges, oprettes en ny.
+            var rotate = current?.Status == KeyStatus.Active;
+            if (ServiceBlocked(service, rotate ? KeyControllerCapability.RolloverKey : KeyControllerCapability.CreateKey) is { } blocked)
+            {
+                return Result(blocked.Status, blocked.Message, current?.KeyId, service.Id, current?.Name);
             }
 
             var (connection, missing) = await ConnectAsync(service, cancellationToken);
             if (connection is null)
             {
-                return Result(KeyActionStatus.NotConfigured, missing!, serviceId: service.Id);
+                return Result(KeyActionStatus.NotConfigured, missing!, current?.KeyId, service.Id, current?.Name);
             }
 
-            var since = Now();
-            var result = await keyControllerService.CreateKeyAsync(connection, new CreateKeyRequestDto
+            if (rotate && await remoteKeyRepository.GetByIdAsync(current!.KeyId, cancellationToken) is { } key)
             {
-                Name = MonitorKeyName,
-                ContactName = MonitorKeyContactName,
-                ContactNote = MonitorKeyContactNote
-            }, cancellationToken);
-
-            if (result.Outcome == KeyControllerOutcome.UnknownOutcome)
-            {
-                await keyMetadataEntryRepository.AddPendingCreateAsync(service.Id, MonitorKeyName, since, new SaveKeyMetadataDto
+                var rotated = await RolloverAsync(service, key, true, connection, MonitorKeyChangeReason, cancellationToken);
+                if (rotated.Status != KeyActionStatus.Removed)
                 {
-                    Notes = "Overvågningsnøgle, som KeyMaster forsøgte at oprette. Værdien blev ikke gemt."
-                }, cancellationToken);
-                await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Unknown,
-                    $"Ukendt udfald: {result.Message}"), cancellationToken);
-                return Result(KeyActionStatus.UnknownOutcome,
-                    "Servicen svarede ikke, så det vides ikke, om overvågningsnøglen blev oprettet. Den oprettes ikke igen automatisk. " +
-                    "Synkronisér servicen, og tilbagekald en evt. oprettet nøgle, før du prøver igen.",
-                    serviceId: service.Id, outcome: result.Outcome, keyName: MonitorKeyName);
+                    return rotated;
+                }
+
+                current = null;
             }
-            if (!result.IsSuccess)
+
+            var previous = current switch
             {
-                await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Failure, Failure(result)),
-                    cancellationToken);
-                return Result(KeyActionStatus.Failed, $"Servicen oprettede ikke overvågningsnøglen. {Failure(result)}",
-                    serviceId: service.Id, outcome: result.Outcome);
-            }
-
-            var issued = result.Value!;
-            await StoreMonitorKeyAsync(service.Id, issued.Key!.Reveal(), cancellationToken);
-            var key = await remoteKeyRepository.UpsertAsync(service.Id, ToSnapshotItem(issued), Now(), cancellationToken);
-            await keyMetadataEntryRepository.SetSystemKeyAsync(service.Id, key.Id, cancellationToken);
-            await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Success,
-                $"Nøgle: {key.Name} ({key.KeyPreview}). Værdien er gemt i secret store."), cancellationToken);
-
-            return Result(KeyActionStatus.Succeeded,
-                "Overvågningsnøglen er oprettet på servicen og gemt i secret store. Værdien vises ikke.",
-                key.Id, service.Id, key.Name, result.Outcome);
+                { Status: KeyStatus.Inactive or KeyStatus.Expired } =>
+                    $" Den tidligere overvågningsnøgle ({current.Name}, {current.KeyPreview}) er {current.Status.GetDisplayName().ToLowerInvariant()} " +
+                    "og bruges ikke længere. Tilbagekald den på fanen API-nøgler.",
+                null when !rotate && service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null =>
+                    " Den nøgle, der var sat i hånden, virker stadig på servicen, indtil den tilbagekaldes.",
+                _ => string.Empty
+            };
+            return await CreateMonitorKeyAsync(service, connection, previous, cancellationToken);
         }, cancellationToken);
     }
 
@@ -551,6 +513,115 @@ public class KeyManager(
 
     public Task<bool> DeleteConsumerAsync(Guid id, CancellationToken cancellationToken = default) =>
         consumerRepository.DeleteAsync(id, cancellationToken);
+
+    /// <summary>
+    /// Giver nøglen en ny værdi på servicen. Kaldes under servicens lease med en forbindelse. For overvågningsnøglen gemmes
+    /// den nye værdi i secret store og returneres ikke. Ellers returneres den til engangsvisningen.
+    /// </summary>
+    private async Task<KeyActionResultDto> RolloverAsync(
+        ServiceDto service, RemoteKeyDto key, bool isSystemKey, KeyControllerConnection connection, string reason, CancellationToken cancellationToken)
+    {
+        var since = Now();
+        var result = await keyControllerService.RolloverKeyAsync(connection, key.RemoteId, cancellationToken);
+
+        if (result.Outcome == KeyControllerOutcome.UnknownOutcome)
+        {
+            await keyMetadataEntryRepository.SetPendingRolloverAsync(service.Id, key.Id, since, cancellationToken);
+            await auditTrail.RecordAsync(Record(service, AuditActions.KeyRotated, AuditResult.Unknown, key.RemoteId.ToString(), key.Name,
+                $"Ukendt udfald: {result.Message}", reason), cancellationToken);
+            logger.LogWarning("Key rollover on service {ServiceId} has unknown outcome", service.Id);
+            return Result(KeyActionStatus.UnknownOutcome,
+                "Servicen svarede ikke, så det vides ikke, om nøglen blev roteret. Den gamle værdi kan være holdt op med at virke. " +
+                "Rotationen gentages ikke automatisk. Synkronisér servicen: KeyMaster afstemmer derefter rotationen.",
+                key.Id, service.Id, key.Name, result.Outcome);
+        }
+        if (result.Outcome == KeyControllerOutcome.NotFound)
+        {
+            return await RemovedOnServiceAsync(service, key, cancellationToken);
+        }
+        if (!result.IsSuccess)
+        {
+            await auditTrail.RecordAsync(Record(service, AuditActions.KeyRotated, AuditResult.Failure, key.RemoteId.ToString(), key.Name,
+                Failure(result), reason), cancellationToken);
+            return Result(KeyActionStatus.Failed, $"Servicen roterede ikke nøglen. Den gamle værdi virker stadig. {Failure(result)}",
+                key.Id, service.Id, key.Name, result.Outcome);
+        }
+
+        var issued = result.Value!;
+        var updated = await remoteKeyRepository.UpsertAsync(service.Id, ToSnapshotItem(issued), Now(), cancellationToken);
+        await keyMetadataEntryRepository.ClearOutcomeNoteAsync(key.Id, cancellationToken);
+        if (isSystemKey)
+        {
+            await StoreMonitorKeyAsync(service.Id, issued.Key!.Reveal(), cancellationToken);
+        }
+
+        await auditTrail.RecordAsync(Record(service, AuditActions.KeyRotated, AuditResult.Success, key.RemoteId.ToString(), updated.Name,
+            (AuditChanges.Describe(("Preview", key.KeyPreview, updated.KeyPreview)) ?? "Ny værdi") +
+            (isSystemKey ? ". Overvågningsnøglen i secret store er opdateret." : string.Empty), reason), cancellationToken);
+
+        return new KeyActionResultDto
+        {
+            Status = KeyActionStatus.Succeeded,
+            Message = isSystemKey
+                ? "Overvågningsnøglen er skiftet. Den nye værdi er gemt krypteret i KeyMaster, og den gamle virker ikke længere. " +
+                  "Overvågningen bruger den nye nøgle fra næste måling."
+                : "Nøglen er roteret. Den gamle værdi virker ikke længere for REST og MCP.",
+            KeyId = key.Id,
+            ServiceId = service.Id,
+            KeyName = updated.Name,
+            Outcome = result.Outcome,
+            Secret = isSystemKey ? null : issued.Key
+        };
+    }
+
+    /// <summary>
+    /// Opretter "KeyMaster overvågning" på servicen, gemmer værdien som servicens overvågningsnøgle og markerer nøglen som
+    /// systemnøgle. Kaldes under servicens lease med en forbindelse. <paramref name="previous"/> forklarer, hvad der sker med den gamle.
+    /// </summary>
+    private async Task<KeyActionResultDto> CreateMonitorKeyAsync(
+        ServiceDto service, KeyControllerConnection connection, string previous, CancellationToken cancellationToken)
+    {
+        var since = Now();
+        var result = await keyControllerService.CreateKeyAsync(connection, new CreateKeyRequestDto
+        {
+            Name = MonitorKeyName,
+            ContactName = MonitorKeyContactName,
+            ContactNote = MonitorKeyContactNote
+        }, cancellationToken);
+
+        if (result.Outcome == KeyControllerOutcome.UnknownOutcome)
+        {
+            await keyMetadataEntryRepository.AddPendingCreateAsync(service.Id, MonitorKeyName, since, new SaveKeyMetadataDto
+            {
+                Notes = "Overvågningsnøgle, som KeyMaster forsøgte at oprette. Værdien blev ikke gemt."
+            }, cancellationToken);
+            await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Unknown,
+                $"Ukendt udfald: {result.Message}"), cancellationToken);
+            return Result(KeyActionStatus.UnknownOutcome,
+                "Servicen svarede ikke, så det vides ikke, om overvågningsnøglen blev oprettet. Den oprettes ikke igen automatisk. " +
+                "Synkronisér servicen, og tilbagekald en evt. oprettet nøgle, før du prøver igen.",
+                serviceId: service.Id, outcome: result.Outcome, keyName: MonitorKeyName);
+        }
+        if (!result.IsSuccess)
+        {
+            await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Failure, Failure(result)),
+                cancellationToken);
+            return Result(KeyActionStatus.Failed, $"Servicen oprettede ikke overvågningsnøglen. {Failure(result)}",
+                serviceId: service.Id, outcome: result.Outcome);
+        }
+
+        var issued = result.Value!;
+        await StoreMonitorKeyAsync(service.Id, issued.Key!.Reveal(), cancellationToken);
+        var key = await remoteKeyRepository.UpsertAsync(service.Id, ToSnapshotItem(issued), Now(), cancellationToken);
+        await keyMetadataEntryRepository.SetSystemKeyAsync(service.Id, key.Id, cancellationToken);
+        await auditTrail.RecordAsync(ServiceRecord(service, AuditActions.ServiceMonitorKeyCreated, AuditResult.Success,
+            $"Nøgle: {key.Name} ({key.KeyPreview}). Værdien er gemt i secret store.{previous}"), cancellationToken);
+
+        return Result(KeyActionStatus.Succeeded,
+            "Overvågningsnøglen er oprettet på servicen og gemt krypteret i KeyMaster. Værdien vises ikke. " +
+            "Overvågningen bruger den fra næste måling." + previous,
+            key.Id, service.Id, key.Name, result.Outcome);
+    }
 
     /// <summary>Det, en handling på en eksisterende nøgle har brug for, når nøglen er hentet igen fra servicen.</summary>
     private sealed record KeyContext(
@@ -682,12 +753,15 @@ public class KeyManager(
             context.Key.Id, context.Service.Id, context.Key.Name, result.Outcome);
     }
 
-    private async Task<KeyActionResultDto> RemovedOnServiceAsync(KeyContext context, CancellationToken cancellationToken)
+    private Task<KeyActionResultDto> RemovedOnServiceAsync(KeyContext context, CancellationToken cancellationToken) =>
+        RemovedOnServiceAsync(context.Service, context.Key, cancellationToken);
+
+    private async Task<KeyActionResultDto> RemovedOnServiceAsync(ServiceDto service, RemoteKeyDto key, CancellationToken cancellationToken)
     {
-        await remoteKeyRepository.MarkRemovedAsync(context.Key.Id, Now(), cancellationToken);
+        await remoteKeyRepository.MarkRemovedAsync(key.Id, Now(), cancellationToken);
         return Result(KeyActionStatus.Removed,
             "Nøglen findes ikke længere på servicen. KeyMaster har markeret den som fjernet og bevaret historikken.",
-            context.Key.Id, context.Service.Id, context.Key.Name, KeyControllerOutcome.NotFound);
+            key.Id, service.Id, key.Name, KeyControllerOutcome.NotFound);
     }
 
     /// <summary>Hvorfor servicens nøgler ikke kan ændres med handlingen, eller null.</summary>

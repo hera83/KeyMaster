@@ -1,15 +1,31 @@
 @model keymaster.ViewModels.Services.MonitorKeyServicesViewModel
 @{
-    var title = Model.HasMonitorKey ? "Skift overvågningsnøgle" : "Tilføj overvågningsnøgle";
+    var title = "Overvågningsnøgle";
     ViewData["Title"] = title;
 }
 <partial name="_Header" model="Model.Header" />
 <km-page-header title="@title" description="@($"{Model.Header.Name} · {Model.Header.EnvironmentText}")" />
 
 <div class="stack narrow">
-<section class="card">
+<km-card title="Lad KeyMaster skifte nøglen">
+    <p>KeyMaster bruger en almindelig nøgle på servicen til REST-testen og MCP, så Master Key ikke sendes ved hver kontrol.</p>
+    <partial name="_MonitorKeyStatus" model="Model.MonitorKeyAction" />
+    @if (Model.MonitorKeyAction.CanChange)
+    {
+        <p class="muted small">Med ét klik giver KeyMaster sin egen nøgle en ny værdi på servicen (eller opretter den) og gemmer den krypteret. Du skal ikke kopiere eller indsætte noget.</p>
+        <div class="actions-row">
+            <partial name="_MonitorKeyAction" model="Model.MonitorKeyAction" />
+        </div>
+    }
+    else
+    {
+        <p class="muted small">@Model.MonitorKeyAction.UnavailableReason Indsæt i stedet en nøgle i hånden nedenfor.</p>
+    }
+</km-card>
+
+<km-card title="Indsæt en nøgle i hånden">
     <form asp-action="MonitorKey" asp-route-id="@Model.Header.Id" method="post" class="form-stack" autocomplete="off">
-        <p class="muted small">En almindelig nøgle med læseadgang, som REST- og MCP-checks bruger, så Master Key ikke sendes ved hver kontrol.</p>
+        <p class="muted small">Brug kun formularen, hvis du selv har lavet nøglen på servicen. Nøglen skal have læseadgang til REST og MCP.</p>
         <div asp-validation-summary="ModelOnly"></div>
         @if (Model.HasMonitorKey)
         {
@@ -27,7 +43,7 @@
             <a class="btn" asp-action="Details" asp-route-id="@Model.Header.Id">Annullér</a>
         </div>
     </form>
-</section>
+</km-card>
 
 @if (Model.HasMonitorKey)
 {

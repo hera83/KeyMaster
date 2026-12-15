@@ -2,6 +2,7 @@ using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Audit;
 using keymaster.Managers.Incidents.Dtos;
+using keymaster.Managers.Keys.Dtos;
 using keymaster.Managers.KeySync.Dtos;
 using keymaster.Managers.Monitoring.Dtos;
 using keymaster.Repositories.Services.Dtos;
@@ -95,7 +96,8 @@ public static class ServicesViewModelMapper
         })]
     };
 
-    public static DetailsServicesViewModel ToDetailsServicesViewModel(this ServiceDto dto, bool canManage, InterfaceStatusDto? statuses) => new()
+    public static DetailsServicesViewModel ToDetailsServicesViewModel(
+        this ServiceDto dto, bool canManage, InterfaceStatusDto? statuses, MonitorKeyDto? monitorKey, string? returnUrl) => new()
     {
         Header = dto.ToServiceHeaderViewModel(),
         Group = dto.Group,
@@ -121,7 +123,8 @@ public static class ServicesViewModelMapper
         IsArchived = dto.Status == ServiceStatus.Archived,
         CanPause = dto.Status == ServiceStatus.Active,
         CanResume = dto.Status == ServiceStatus.Paused && dto.ActivatedAt is not null,
-        HasMonitorKey = dto.CredentialFor(ServiceCredentialPurpose.Monitor) is not null
+        HasMonitorKey = dto.CredentialFor(ServiceCredentialPurpose.Monitor) is not null,
+        MonitorKey = dto.ToMonitorKeyActionViewModel(monitorKey, canManage, returnUrl, showManualLink: true)
     };
 
     public static List<ServiceKeyViewModel> ToServiceKeyViewModels(this ServiceDto dto) =>
@@ -169,14 +172,15 @@ public static class ServicesViewModelMapper
         };
     }
 
-    public static MonitorKeyServicesViewModel ToMonitorKeyServicesViewModel(this ServiceDto dto)
+    public static MonitorKeyServicesViewModel ToMonitorKeyServicesViewModel(this ServiceDto dto, MonitorKeyDto? monitorKey, string? returnUrl)
     {
         var credential = dto.CredentialFor(ServiceCredentialPurpose.Monitor);
         return new MonitorKeyServicesViewModel
         {
             Header = dto.ToServiceHeaderViewModel(),
             HasMonitorKey = credential is not null,
-            RotatedAt = credential?.RotatedAt ?? credential?.CreatedAt
+            RotatedAt = credential?.RotatedAt ?? credential?.CreatedAt,
+            MonitorKeyAction = dto.ToMonitorKeyActionViewModel(monitorKey, true, returnUrl, "btn primary")
         };
     }
 

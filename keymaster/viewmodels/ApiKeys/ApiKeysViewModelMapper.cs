@@ -93,7 +93,8 @@ public static class ApiKeysViewModelMapper
     };
 
     public static ServiceApiKeysViewModel ToServiceApiKeysViewModel(
-        this ServiceDto service, KeyListDto list, bool canManage, bool isAdministrator, DisplayTimeZone timeZone, DateTime now) => new()
+        this ServiceDto service, KeyListDto list, MonitorKeyDto? monitorKey, bool canManage, bool isAdministrator, DisplayTimeZone timeZone,
+        DateTime now, string? returnUrl) => new()
     {
         Header = service.ToServiceHeaderViewModel(),
         Items = [.. list.Keys.Items.Select(x => x.ToApiKeyListItemViewModel(timeZone, now))],
@@ -106,9 +107,7 @@ public static class ApiKeysViewModelMapper
         IsStale = service.KeysStale,
         CanManage = canManage,
         CreateUnavailableReason = CreateUnavailableReason(service),
-        CanCreateMonitorKey = isAdministrator && CreateUnavailableReason(service) is null,
-        HasMonitorKey = service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null,
-        MonitorKeyIsSystemKey = list.Keys.Items.Any(x => x.IsSystemKey)
+        MonitorKey = service.ToMonitorKeyActionViewModel(monitorKey, isAdministrator, returnUrl, showManualLink: true)
     };
 
     /// <summary>Hvorfor der ikke kan oprettes nøgler på servicen, eller null.</summary>

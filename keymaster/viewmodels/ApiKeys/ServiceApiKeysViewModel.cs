@@ -1,4 +1,5 @@
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.ApiKeys;
 
@@ -23,11 +24,6 @@ public class ServiceApiKeysViewModel
 
     public bool CanCreate => CanManage && CreateUnavailableReason is null;
 
-    /// <summary>Administrator: kan oprette KeyMasters overvågningsnøgle på servicen.</summary>
-    public bool CanCreateMonitorKey { get; set; }
-
-    public bool HasMonitorKey { get; set; }
-
-    /// <summary>Overvågningsnøglen er KeyMasters egen nøgle på servicen (oprettet her), ikke en værdi, der er sat i hånden.</summary>
-    public bool MonitorKeyIsSystemKey { get; set; }
+    /// <summary>Overvågningsnøglen og knappen Skift overvågningsnøgle.</summary>
+    public MonitorKeyActionViewModel MonitorKey { get; set; } = new();
 }

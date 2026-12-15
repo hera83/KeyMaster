@@ -51,11 +51,15 @@ public interface IKeyManager
     /// <summary>Sletter nøglen permanent på servicen. KeyMaster bevarer historikken med status Tilbagekaldt.</summary>
     Task<KeyActionResultDto> RevokeAsync(Guid id, string reason, long expectedVersion, CancellationToken cancellationToken = default);
 
+    /// <summary>KeyMasters overvågningsnøgle på servicen (systemnøglen) med status, eller null, hvis KeyMaster ikke har oprettet en.</summary>
+    Task<MonitorKeyDto?> GetMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default);
+
     /// <summary>
-    /// Opretter KeyMasters overvågningsnøgle på servicen, gemmer værdien i secret store som servicens overvågningsnøgle
-    /// og markerer nøglen som systemnøgle. Værdien vises aldrig.
+    /// Skift overvågningsnøgle: roterer KeyMasters egen overvågningsnøgle på servicen, når den er aktiv, og opretter ellers
+    /// "KeyMaster overvågning" og markerer den som systemnøgle. Den nye værdi gemmes i secret store og vises aldrig.
+    /// Stopper med Pending, hvis en tidligere ændring af overvågningsnøglen har ukendt udfald.
     /// </summary>
-    Task<KeyActionResultDto> CreateMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default);
+    Task<KeyActionResultDto> ChangeMonitorKeyAsync(Guid serviceId, CancellationToken cancellationToken = default);
 
     /// <summary>Forbrugere med antal services og nøgler inden for brugerens adgang.</summary>
     Task<List<ConsumerListItemDto>> SearchConsumersAsync(ServiceAccessDto access, CancellationToken cancellationToken = default);

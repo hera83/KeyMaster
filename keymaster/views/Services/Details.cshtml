@@ -122,13 +122,25 @@
                     </div>
                 }
             </div>
+            <partial name="_MonitorKeyStatus" model="Model.MonitorKey" />
             <p class="muted small">Værdierne vises aldrig. De bruges kun på serveren til kald til servicen.</p>
             @if (Model.CanManage && !Model.IsArchived)
             {
                 <div class="actions-row">
                     <a class="btn" asp-action="MasterKey" asp-route-id="@header.Id"><km-icon name="key" />Skift Master Key</a>
-                    <a class="btn" asp-action="MonitorKey" asp-route-id="@header.Id"><km-icon name="eye" />@(Model.HasMonitorKey ? "Skift overvågningsnøgle" : "Tilføj overvågningsnøgle")</a>
+                    <partial name="_MonitorKeyAction" model="Model.MonitorKey" />
                 </div>
+                @if (Model.MonitorKey.CanChange)
+                {
+                    <p class="muted small">
+                        Skift overvågningsnøgle laver selv en ny værdi på servicen, så du ikke skal kopiere noget.
+                        Vil du bruge en nøgle, du selv har lavet, kan du <a asp-action="MonitorKey" asp-route-id="@header.Id">indsætte den i hånden</a>.
+                    </p>
+                }
+                else if (Model.MonitorKey.UnavailableReason is not null)
+                {
+                    <p class="muted small">@Model.MonitorKey.UnavailableReason Indtil da kan overvågningsnøglen indsættes i hånden.</p>
+                }
             }
         </km-card>
     </div>

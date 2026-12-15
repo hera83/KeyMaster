@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using keymaster.Data.Models;
 using keymaster.Extensions;
+using keymaster.Managers.Keys.Dtos;
 using keymaster.Managers.Mcp;
 using keymaster.Managers.Mcp.Dtos;
 using keymaster.Managers.Monitoring;
@@ -11,6 +12,7 @@ using keymaster.Repositories.McpToolTests.Dtos;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.Services.McpMonitor.Dtos.Catalog;
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.Monitoring;
 
@@ -27,7 +29,8 @@ public static partial class MonitoringViewModelMapper
     };
 
     public static McpMonitoringViewModel ToMcpMonitoringViewModel(
-        this ServiceMonitoringDto dto, McpCatalogOverviewDto catalog, bool canOperate, bool isAdministrator)
+        this ServiceMonitoringDto dto, McpCatalogOverviewDto catalog, bool canOperate, bool isAdministrator, MonitorKeyDto? monitorKey,
+        string? returnUrl)
     {
         var approved = catalog.ToolTests.Select(x => x.ToolName).ToHashSet(StringComparer.Ordinal);
         var snapshot = catalog.Snapshot;
@@ -41,6 +44,9 @@ public static partial class MonitoringViewModelMapper
             Discovery = dto.Checks.First(x => x.Kind == MonitorCheckKind.McpDiscovery).ToCheckRowViewModel(),
             ToolTest = dto.Checks.First(x => x.Kind == MonitorCheckKind.McpToolTest).ToCheckRowViewModel(),
             HasMonitorKey = dto.Service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null,
+            MonitorKeyRejected = dto.Checks.Any(x => (x.Kind is MonitorCheckKind.McpProtocol or MonitorCheckKind.McpDiscovery or MonitorCheckKind.McpToolTest) &&
+                                                     x.Display.Status == MonitorStatus.Unauthorized),
+            MonitorKey = dto.Service.ToMonitorKeyActionViewModel(monitorKey, isAdministrator, returnUrl),
             HasCatalog = snapshot is not null,
             CatalogDiscoveredAt = snapshot?.DiscoveredAt.AsUtc(),
             CatalogLastSeenAt = snapshot?.LastSeenAt.AsUtc(),

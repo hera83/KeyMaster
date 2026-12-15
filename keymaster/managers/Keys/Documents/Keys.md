@@ -2,7 +2,7 @@
 
 **Formål:** fælles API-nøgler på services (oprettelse, rettelse, fornyelse, deaktivering, rotation, tilbagekald og KeyMasters overvågningsnøgle) og forbrugere.
 **Bruger:** `IServiceRepository`, `IRemoteKeyRepository`, `IKeyMetadataEntryRepository`, `IConsumerRepository`, `ILeaseRepository`, `ISecretRepository` (Master Key lige før kaldet og overvågningsnøglen), `IKeyControllerService`, `IOutboxEventRepository` (nøglehændelser til mails), `IAuditTrail`, `DisplayTimeZone` og `TimeProvider`.
-**Kaldes af:** `ApiKeysController` og `ConsumersController`.
+**Kaldes af:** `ApiKeysController` og `ConsumersController`. `ServicesController` og `MonitoringController` læser overvågningsnøglen (`GetMonitorKeyAsync`).
 
 ## Sådan virker en ændring
 1. Kalderen har kontrolleret rolle (`KeyManagement`, overvågningsnøglen `AdminOnly`) og adgang til servicen (`ServiceAccess`).
@@ -27,7 +27,8 @@
 | `SetActiveAsync(Guid id, bool active, string? reason, long expectedVersion)` | Deaktiverer eller aktiverer igen. Er nøglen allerede i den tilstand, sker intet på servicen. |
 | `RotateAsync(Guid id, string reason, long expectedVersion)` | Ny værdi i `Secret`. Ukendt udfald: ventende rotation. For overvågningsnøglen gemmes værdien i secret store, og `Secret` er tom. |
 | `RevokeAsync(Guid id, string reason, long expectedVersion)` | Sletter nøglen på servicen og markerer den tilbagekaldt (`RevokedAt`). Historikken bevares. For overvågningsnøglen fjernes den også fra servicen og secret store. Timeout giver `Failed` med Ukendt i revisionsloggen (Delete er idempotent og kan gentages). |
-| `CreateMonitorKeyAsync(Guid serviceId)` | Opretter "KeyMaster overvågning", gemmer værdien som servicens overvågningsnøgle og markerer den som systemnøgle. Værdien vises aldrig. |
+| `GetMonitorKeyAsync(Guid serviceId)` | KeyMasters overvågningsnøgle på servicen (systemnøglen) som `MonitorKeyDto` med navn, preview, status og hvornår den sidst blev skiftet, eller `null`, hvis KeyMaster ikke har oprettet en (ingen, eller sat i hånden). |
+| `ChangeMonitorKeyAsync(Guid serviceId)` | Skift overvågningsnøgle med ét klik under servicens lease: er systemnøglen aktiv, roteres den (uden versionskontrol, med begrundelsen `MonitorKeyChangeReason`), og den nye værdi gemmes i secret store. Er den deaktiveret, udløbet, fjernet eller sat i hånden, eller svarer rotationen 404, oprettes "KeyMaster overvågning" og markeres som systemnøgle. Beskeden fortæller, hvad der sker med den gamle. En ventende rotation eller oprettelse af overvågningsnøglen giver `Pending`, så der aldrig oprettes to. Værdien vises aldrig. |
 | `SearchConsumersAsync(ServiceAccessDto access)` | Forbrugere med antal services og nøgler inden for adgangen. |
 | `GetConsumerAsync`, `CreateConsumerAsync`, `UpdateConsumerAsync`, `DeleteConsumerAsync` | Forbrugere. Navnet er unikt uden forskel på store og små bogstaver. Sletning beholder nøglerne uden forbruger. |
 
@@ -42,3 +43,4 @@
 - `ConnectAsync` og `ToSnapshotItem` findes også i `KeySyncManager`. Ret begge, hvis forbindelsen eller kopien ændres.
 - Påmindelser om udløb lægges ikke i kø her. Planlæggeren (`ExpirySchedulerWorker`) finder ændringen inden for 10 minutter, og mailkøen annullerer forældede påmindelser før hver afsendelse (se `managers/Notifications/Documents/Notifications.md`).
 - Opret og rotér aldrig igen automatisk efter et ukendt udfald. Brugeren synkroniserer, og afstemningen afgør udfaldet.
+- Rotationen (`RolloverAsync`) og oprettelsen af overvågningsnøglen (den private `CreateMonitorKeyAsync`) bruges af både `RotateAsync` og `ChangeMonitorKeyAsync`. De kaldes kun under servicens lease med en forbindelse. `ChangeMonitorKeyAsync` må ikke kalde `WithKeyAsync`, fordi leasen så ville blive taget to gange (`Busy`).

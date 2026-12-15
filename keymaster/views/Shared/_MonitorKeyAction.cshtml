@@ -1,0 +1,14 @@
+@model keymaster.ViewModels.Shared.MonitorKeyActionViewModel
+@* Skift overvågningsnøgle: én knap og en bekræftelse. KeyMaster laver selv den nye værdi og gemmer den krypteret. *@
+@if (Model.CanChange)
+{
+    <km-confirm action="@Url.Action("ChangeMonitorKey", "ApiKeys", new { id = Model.ServiceId, returnUrl = Model.ReturnUrl })"
+                button-text="@Model.ButtonText" button-icon="eye" button-class="@Model.ButtonClass"
+                title="@Model.ButtonText"
+                consequence="@Model.Consequence"
+                confirm-text="@(Model.HasMonitorKey ? "Skift nøglen" : "Opret nøglen")" tone="primary" />
+}
+else if (Model.IsAdministrator && Model.ShowManualLink)
+{
+    <a class="@Model.ButtonClass" asp-controller="Services" asp-action="MonitorKey" asp-route-id="@Model.ServiceId"><km-icon name="eye" />@(Model.HasMonitorKey ? "Skift overvågningsnøgle" : "Tilføj overvågningsnøgle")</a>
+}

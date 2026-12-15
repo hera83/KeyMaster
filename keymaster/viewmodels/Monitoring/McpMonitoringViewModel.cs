@@ -1,4 +1,5 @@
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.Monitoring;
 
@@ -16,6 +17,12 @@ public class McpMonitoringViewModel
     public CheckRowViewModel Discovery { get; set; } = new();
     public CheckRowViewModel ToolTest { get; set; } = new();
     public bool HasMonitorKey { get; set; }
+
+    /// <summary>Servicen afviser overvågningsnøglen (401 eller 403) i seneste måling.</summary>
+    public bool MonitorKeyRejected { get; set; }
+
+    /// <summary>Knappen Skift overvågningsnøgle (kun administratorer).</summary>
+    public MonitorKeyActionViewModel MonitorKey { get; set; } = new();
     public bool HasCatalog { get; set; }
     public DateTime? CatalogDiscoveredAt { get; set; }
     public DateTime? CatalogLastSeenAt { get; set; }

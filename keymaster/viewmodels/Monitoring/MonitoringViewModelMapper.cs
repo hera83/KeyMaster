@@ -2,11 +2,13 @@ using System.Globalization;
 using keymaster.Data.Models;
 using keymaster.Extensions;
 using keymaster.Infrastructure.Time;
+using keymaster.Managers.Keys.Dtos;
 using keymaster.Managers.Monitoring;
 using keymaster.Managers.Monitoring.Dtos;
 using keymaster.Repositories.MonitorChecks.Dtos;
 using keymaster.Repositories.Services.Dtos;
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.Monitoring;
 
@@ -90,7 +92,8 @@ public static partial class MonitoringViewModelMapper
         CanOperate = canOperate
     };
 
-    public static RestMonitoringViewModel ToRestMonitoringViewModel(this ServiceMonitoringDto dto, bool canOperate, bool isAdministrator) => new()
+    public static RestMonitoringViewModel ToRestMonitoringViewModel(
+        this ServiceMonitoringDto dto, bool canOperate, bool isAdministrator, MonitorKeyDto? monitorKey, string? returnUrl) => new()
     {
         Header = dto.Service.ToServiceHeaderViewModel(),
         Worker = dto.Worker.ToWorkerBannerViewModel(),
@@ -100,6 +103,8 @@ public static partial class MonitoringViewModelMapper
         Health = dto.Checks.First(x => x.Kind == MonitorCheckKind.RestHealth).ToCheckRowViewModel(),
         Synthetic = dto.Checks.First(x => x.Kind == MonitorCheckKind.RestSynthetic).ToCheckRowViewModel(),
         HasMonitorKey = dto.Service.CredentialFor(ServiceCredentialPurpose.Monitor) is not null,
+        MonitorKeyRejected = dto.Checks.Any(x => x.Kind == MonitorCheckKind.RestSynthetic && x.Display.Status == MonitorStatus.Unauthorized),
+        MonitorKey = dto.Service.ToMonitorKeyActionViewModel(monitorKey, isAdministrator, returnUrl),
         Results = [.. dto.RecentResults
             .Where(x => x.Kind is MonitorCheckKind.RestHealth or MonitorCheckKind.RestSynthetic)
             .Select(ToResultRowViewModel)],

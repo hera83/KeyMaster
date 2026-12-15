@@ -20,6 +20,12 @@ public sealed class RequireRecentAuthenticationAttribute : Attribute, IAuthoriza
     /// <summary>Tag route-værdien id med til <see cref="ReturnAction"/>, fx fra /Users/ResetTwoFactor/{id} til /Users/Edit/{id}.</summary>
     public bool KeepId { get; set; }
 
+    /// <summary>
+    /// En POST med et lokalt returnUrl i query-strengen sendes tilbage dertil i stedet for til <see cref="ReturnAction"/>,
+    /// når samme handling bruges fra flere sider (fx Skift overvågningsnøgle fra Overblik og fanen MCP).
+    /// </summary>
+    public bool AllowReturnUrl { get; set; }
+
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var user = context.HttpContext.User;
@@ -46,7 +52,10 @@ public sealed class RequireRecentAuthenticationAttribute : Attribute, IAuthoriza
 
         var url = services.GetRequiredService<IUrlHelperFactory>().GetUrlHelper(context);
         var routeValues = KeepId && context.RouteData.Values.TryGetValue("id", out var id) ? new { id } : null;
-        var returnUrl = (ReturnAction is null ? null : url.Action(ReturnAction, routeValues)) ?? (request.PathBase + request.Path).ToString();
+        var queryReturnUrl = AllowReturnUrl ? request.Query["returnUrl"].ToString() : null;
+        var returnUrl = !string.IsNullOrEmpty(queryReturnUrl) && url.IsLocalUrl(queryReturnUrl)
+            ? queryReturnUrl
+            : (ReturnAction is null ? null : url.Action(ReturnAction, routeValues)) ?? (request.PathBase + request.Path).ToString();
         context.Result = new RedirectToActionResult("Reauthenticate", "Account", new { returnUrl, repeat = true });
     }
 

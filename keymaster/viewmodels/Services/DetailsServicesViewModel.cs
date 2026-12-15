@@ -1,3 +1,5 @@
+using keymaster.ViewModels.Shared;
+
 namespace keymaster.ViewModels.Services;
 
 /// <summary>Servicens side, fanen Overblik.</summary>
@@ -26,4 +28,7 @@ public class DetailsServicesViewModel
     public bool CanPause { get; set; }
     public bool CanResume { get; set; }
     public bool HasMonitorKey { get; set; }
+
+    /// <summary>Overvågningsnøglen og knappen Skift overvågningsnøgle.</summary>
+    public MonitorKeyActionViewModel MonitorKey { get; set; } = new();
 }

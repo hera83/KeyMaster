@@ -1,4 +1,5 @@
 using keymaster.ViewModels.Services;
+using keymaster.ViewModels.Shared;
 
 namespace keymaster.ViewModels.Monitoring;
 
@@ -13,6 +14,12 @@ public class RestMonitoringViewModel
     public CheckRowViewModel Health { get; set; } = new();
     public CheckRowViewModel Synthetic { get; set; } = new();
     public bool HasMonitorKey { get; set; }
+
+    /// <summary>Servicen afviser overvågningsnøglen (401 eller 403) i seneste måling.</summary>
+    public bool MonitorKeyRejected { get; set; }
+
+    /// <summary>Knappen Skift overvågningsnøgle (kun administratorer).</summary>
+    public MonitorKeyActionViewModel MonitorKey { get; set; } = new();
     public List<ResultRowViewModel> Results { get; set; } = [];
     public bool IsActive { get; set; }
     public bool CanOperate { get; set; }
