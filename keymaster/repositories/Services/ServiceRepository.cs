@@ -148,7 +148,13 @@ public class ServiceRepository(KeyMasterDbContext dbContext, TimeProvider timePr
             return (duplicate.Value, null);
         }
 
+        var existingEndpoints = entity.Endpoints.ToHashSet();
         dto.ApplyTo(entity);
+
+        // Et nyt endpoint (fx en MCP-URL, der var tom) har allerede et Id fra EntityBase. Uden Add tror EF, at rækken findes,
+        // og laver en UPDATE, der rammer 0 rækker og bliver til ConcurrencyConflict.
+        dbContext.ServiceEndpoints.AddRange(entity.Endpoints.Where(x => !existingEndpoints.Contains(x)).ToList());
+
         var result = await SaveWithResultAsync(entity, cancellationToken);
         if (result.Result == SaveServiceResult.Success)
         {

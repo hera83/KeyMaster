@@ -22,5 +22,6 @@
 ## Faldgruber
 - `DedupKey` er `service:{id:N}:{type}` eller `global:{type}`. Indekset er unikt for hændelser, der ikke er løst, så der kan kun være én aktiv hændelse pr. nøgle. Løste hændelser beholder nøglen.
 - `SaveAsync` skriver i fire tabeller i én transaktion (bevidst afvigelse, se projektfilen). Tidslinjen og outboxen kan kun tilføjes, aldrig rettes.
+- Et nyt berørt endpoint på en eksisterende hændelse tilføjes med `IncidentEndpoints.AddRange` i `SaveAsync`. Det har allerede et `Id` fra `EntityBase`, så EF ellers tror, rækken findes, og laver en UPDATE, der rammer 0 rækker, så hele evalueringen fejler.
 - Tekst fra services (beskeder) er redigeret med `SecretRedactor` og afkortet i mapperen, før den gemmes.
 - Outboxen læses først af notifikationerne i step 14. `Payload` er JSON uden hemmeligheder.

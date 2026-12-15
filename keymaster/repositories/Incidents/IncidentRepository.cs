@@ -61,7 +61,12 @@ public class IncidentRepository(KeyMasterDbContext dbContext) : IIncidentReposit
             dbContext.Incidents.Add(entity);
         }
 
+        var existingEndpoints = entity.Endpoints.ToHashSet();
         dto.ApplyTo(entity);
+
+        // Et nyt berørt endpoint på en eksisterende hændelse har allerede et Id fra EntityBase. Uden Add tror EF, at rækken
+        // findes, og laver en UPDATE, der rammer 0 rækker (DbUpdateConcurrencyException), så hele evalueringen fejler.
+        dbContext.IncidentEndpoints.AddRange(entity.Endpoints.Where(x => !existingEndpoints.Contains(x)).ToList());
         dbContext.IncidentEvents.AddRange(dto.NewEvents.Select(x => x.ToEntity(entity.Id)));
         dbContext.OutboxEvents.AddRange(dto.NewOutbox.Select(x => x.ToEntity(entity.Id, entity.ServiceId)));
 

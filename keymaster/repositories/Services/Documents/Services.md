@@ -34,4 +34,5 @@
 - `ConcurrencyStamp` skiftes ved hver ændring. En formular skal sende den stamp, den blev vist med.
 - `ServiceAccessDto` uden adgang (standardværdien) giver ingen services. Administratorer får `AllServices` fra `ServiceAccess`.
 - Test- og synkroniseringskolonnerne skrives med `ExecuteUpdate` uden at skifte `ConcurrencyStamp`, så en baggrundssynkronisering ikke giver en formular en konflikt. Kun aktivering skifter stemplet.
+- Nye endpoints ved en rettelse (en REST- eller MCP-URL, der var tom) tilføjes med `ServiceEndpoints.AddRange` i `UpdateAsync`. De har allerede et `Id` fra `EntityBase`, så EF ellers tror, rækken findes, og laver en UPDATE, der giver `ConcurrencyConflict`. Gør det samme, hvis en ny metode lægger rækker i `Endpoints` eller `Credentials` på en indlæst service.
 - Repositoriet rører aldrig hemmelighederne. Sletter du en nøglerække, så slet også hemmeligheden (det gør `ServiceManager`).
