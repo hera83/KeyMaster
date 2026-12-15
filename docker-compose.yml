@@ -9,12 +9,13 @@ services:
       dockerfile: keymaster/Dockerfile
     image: keymaster:latest
     ports:
-      # KEYMASTER_BIND_ADDRESS i .env: 127.0.0.1 (standard i .env.example), når proxyen kører på samme maskine,
-      # og 0.0.0.0, når proxyen står på en anden maskine. Kun proxyen må kunne nå porten.
-      - "${KEYMASTER_BIND_ADDRESS:-0.0.0.0}:8080:8080"
+      - "8080:8080"
     env_file: .env
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      # Proxyen foran må sende klientens adresse og https i X-Forwarded-For og X-Forwarded-Proto.
+      # Standard er Dockers egne net (172.16.0.0/12). En anden værdi kan sættes i .env.
+      - ReverseProxy__KnownNetworks=${ReverseProxy__KnownNetworks:-172.16.0.0/12}
     volumes:
       - keymaster_app_dbs:/app/app_dbs
       - keymaster_app_files:/app/app_files

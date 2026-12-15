@@ -55,14 +55,13 @@ chmod 600 .env
 openssl rand -base64 32
 ```
 
-Åbn `.env`, og udfyld mindst:
+Åbn `.env`, og udfyld de tre værdier:
 
 | Nøgle | Værdi |
 |---|---|
 | `SecretStore__EncryptionKey` | Nøglen fra `openssl rand -base64 32` (44 tegn) |
 | `Users__InitialAdmin__UserName` | Brugernavnet på den første administrator, fx `admin` |
 | `Users__InitialAdmin__Password` | En adgangskode på mindst 12 tegn |
-| `KeyMaster__BaseUrl` | Adressen, brugerne åbner, fx `https://keymaster.firma.dk`. Bruges til links i mails. |
 
 > **Gem krypteringsnøglen et sikkert sted uden for serveren**, fx i en password manager. Den krypterer alle Master Keys og andre hemmeligheder i databasen. Uden den kan de ikke læses efter en gendannelse, og den må aldrig ligge sammen med databasens backup.
 
@@ -81,7 +80,7 @@ Fejler opstarten, står årsagen i loggen. En manglende eller ugyldig kryptering
 
 ### 4. Sæt reverse proxyen op
 
-Proxyen sender trafikken videre til KeyMaster på port 8080 og fortæller i headerne `X-Forwarded-For` og `X-Forwarded-Proto`, hvem klienten er, og at forbindelsen var https. KeyMaster bruger kun headerne fra de net og adresser, der står i `ReverseProxy__KnownNetworks` og `ReverseProxy__KnownProxies`. Standarden i `.env.example` er `172.16.0.0/12`, som dækker Dockers egne net.
+Proxyen sender trafikken videre til KeyMaster på port 8080 og fortæller i headerne `X-Forwarded-For` og `X-Forwarded-Proto`, hvem klienten er, og at forbindelsen var https. KeyMaster bruger kun headerne fra de net og adresser, den stoler på. `docker-compose.yml` sætter `ReverseProxy__KnownNetworks` til `172.16.0.0/12`, som dækker Dockers egne net, så en proxy på samme maskine eller i en container virker uden mere opsætning.
 
 **Caddy på samme maskine** (henter selv et certifikat fra Let's Encrypt og sender headerne af sig selv):
 
@@ -117,21 +116,22 @@ docker network connect keymaster_default <proxy-container>
 
 Kommandoen skal køres igen, hvis KeyMasters net laves på ny (efter `docker compose down`). Har proxyen sin egen compose-fil, kan nettet i stedet stå der som et `external`-net med navnet `keymaster_default`.
 
-Docker giver normalt sine net adresser i `172.16.0.0/12`, men med mange net kan det blive `192.168.x.x`. Se nettets adresse med `docker network inspect keymaster_default`, og tilføj det i `ReverseProxy__KnownNetworks`, hvis det ligger uden for. Får alle brugere **For mange forsøg** på én gang, så stoler KeyMaster ikke på proxyen og ser alle med proxyens adresse.
+Docker giver normalt sine net adresser i `172.16.0.0/12`, men med mange net kan det blive `192.168.x.x`. Se nettets adresse med `docker network inspect keymaster_default`, og skriv det i `.env` som `ReverseProxy__KnownNetworks=<nettet>`, hvis det ligger uden for. Får alle brugere **For mange forsøg** på én gang, så stoler KeyMaster ikke på proxyen og ser alle med proxyens adresse.
 
-**Proxyen står på en anden maskine** (fx en load balancer): sæt `KEYMASTER_BIND_ADDRESS=0.0.0.0` og `ReverseProxy__KnownProxies` til proxyens IP-adresse i `.env`, og kør `docker compose up -d`. Luk port 8080 for alle andre end proxyen. Bemærk, at Docker åbner udstillede porte uden om værtens egen firewall (fx ufw), så brug en firewall foran serveren eller kæden `DOCKER-USER`.
+**Proxyen står på en anden maskine** (fx en load balancer): skriv `ReverseProxy__KnownProxies=<proxyens IP-adresse>` i `.env`, og kør `docker compose up -d`.
 
-Som standard udstilles port 8080 kun på `127.0.0.1` (`KEYMASTER_BIND_ADDRESS` i `.env`), så kun en proxy på samme maskine kan nå KeyMaster direkte.
+**Luk port 8080 for alle andre end proxyen.** Docker åbner udstillede porte uden om værtens egen firewall (fx ufw), så brug en firewall foran serveren eller kæden `DOCKER-USER`.
 
 ### 5. Første login
 
 1. Åbn `https://keymaster.firma.dk`, og log ind med den første administrator.
 2. Tilmeld totrinsbekræftelse: scan QR-koden med authenticator-appen, skriv koden, og gem gendannelseskoderne et sikkert sted.
 3. Fjern `Users__InitialAdmin__Password` fra `.env`, og kør `docker compose up -d`. Den bruges kun, når der ikke findes brugere.
-4. Opret mindst én administrator mere under **Administration → Brugere og roller**, så I ikke står uden adgang, hvis en telefon bliver væk.
-5. Sæt SMTP op under **Administration → E-mail (SMTP)**, og send en testmail.
-6. Ligger jeres services på et internt net (fx `10.x` eller `192.168.x`), så tilføj dem under **Administration → Tilladte destinationer**. KeyMaster kalder kun offentlige https-adresser uden videre.
-7. Registrér den første service under **Services**.
+4. Skriv KeyMasters adresse (fx `https://keymaster.firma.dk`) i **KeyMasters adresse** under **Administration → Generelt**, så mails får links.
+5. Opret mindst én administrator mere under **Administration → Brugere og roller**, så I ikke står uden adgang, hvis en telefon bliver væk.
+6. Sæt SMTP op under **Administration → E-mail (SMTP)**, og send en testmail.
+7. Ligger jeres services på et internt net (fx `10.x` eller `192.168.x`), så tilføj dem under **Administration → Tilladte destinationer**. KeyMaster kalder kun offentlige https-adresser uden videre.
+8. Registrér den første service under **Services**.
 
 ## Drift i Docker
 
