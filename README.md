@@ -80,9 +80,9 @@ Fejler opstarten, står årsagen i loggen. En manglende eller ugyldig kryptering
 
 ### 4. Sæt reverse proxyen op
 
-Proxyen sender trafikken videre til KeyMaster på port 8080 og fortæller i headerne `X-Forwarded-For` og `X-Forwarded-Proto`, hvem klienten er, og at forbindelsen var https. KeyMaster bruger kun headerne fra de net og adresser, den stoler på. `docker-compose.yml` sætter `ReverseProxy__KnownNetworks` til `172.16.0.0/12`, som dækker Dockers egne net, så en proxy på samme maskine eller i en container virker uden mere opsætning.
+Proxyen sender trafikken videre til KeyMaster på port 8080.
 
-**Caddy på samme maskine** (henter selv et certifikat fra Let's Encrypt og sender headerne af sig selv):
+**Caddy på samme maskine** (henter selv et certifikat fra Let's Encrypt):
 
 ```caddyfile
 keymaster.firma.dk {
@@ -115,10 +115,6 @@ docker network connect keymaster_default <proxy-container>
 ```
 
 Kommandoen skal køres igen, hvis KeyMasters net laves på ny (efter `docker compose down`). Har proxyen sin egen compose-fil, kan nettet i stedet stå der som et `external`-net med navnet `keymaster_default`.
-
-Docker giver normalt sine net adresser i `172.16.0.0/12`, men med mange net kan det blive `192.168.x.x`. Se nettets adresse med `docker network inspect keymaster_default`, og skriv det i `.env` som `ReverseProxy__KnownNetworks=<nettet>`, hvis det ligger uden for. Får alle brugere **For mange forsøg** på én gang, så stoler KeyMaster ikke på proxyen og ser alle med proxyens adresse.
-
-**Proxyen står på en anden maskine** (fx en load balancer): skriv `ReverseProxy__KnownProxies=<proxyens IP-adresse>` i `.env`, og kør `docker compose up -d`.
 
 **Luk port 8080 for alle andre end proxyen.** Docker åbner udstillede porte uden om værtens egen firewall (fx ufw), så brug en firewall foran serveren eller kæden `DOCKER-USER`.
 
