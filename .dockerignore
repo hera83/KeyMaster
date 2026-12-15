@@ -1,0 +1,14 @@
+# Alt, der starter med punktum, i alle dybder: .git, .claude, .project, .manuals, .tests, .vs, .vscode, .env …
+**/.*
+**/CLAUDE.md
+# Sikkerhedsnet: testprojekter og testfiler uden for .tests/
+**/*.[Tt]ests
+**/*.http
+# Build-output og lokale filer
+**/bin
+**/obj
+**/*.user
+# Secrets og data
+**/appsettings.Development.json
+**/app_dbs
+**/app_files

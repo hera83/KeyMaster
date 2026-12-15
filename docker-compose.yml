@@ -1,0 +1,28 @@
+# KeyMaster i Docker. Kopiér .env.example til .env, udfyld den, og start med: docker compose up -d --build
+# Containeren kører kun http på port 8080. https afsluttes af en reverse proxy foran (se README).
+name: keymaster
+
+services:
+  keymaster:
+    build:
+      context: .
+      dockerfile: keymaster/Dockerfile
+    image: keymaster:latest
+    ports:
+      # KEYMASTER_BIND_ADDRESS i .env: 127.0.0.1 (standard i .env.example), når proxyen kører på samme maskine,
+      # og 0.0.0.0, når proxyen står på en anden maskine. Kun proxyen må kunne nå porten.
+      - "${KEYMASTER_BIND_ADDRESS:-0.0.0.0}:8080:8080"
+    env_file: .env
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    volumes:
+      - keymaster_app_dbs:/app/app_dbs
+      - keymaster_app_files:/app/app_files
+    restart: unless-stopped
+
+volumes:
+  # Faste navne, så backup-kommandoerne i README virker uanset mappens navn.
+  keymaster_app_dbs:
+    name: keymaster_app_dbs
+  keymaster_app_files:
+    name: keymaster_app_files
