@@ -10,8 +10,7 @@ KeyMaster bruger servicens Master Key til at oprette, forny og tilbagekalde nøg
 
 ```mermaid
 flowchart LR
-    Brugere[Administratorer og drift] -->|https| Proxy[Reverse proxy]
-    Proxy -->|http, port 8080| KM[KeyMaster]
+    Brugere[Administratorer og drift] -->|https| KM[KeyMaster]
     KM -->|Master Key: /api/Keys| S[API- og MCP-services]
     KM -->|overvågning: health, REST, MCP og TLS| S
     KM -->|SMTP| Mail[Mailserver]
@@ -32,12 +31,12 @@ flowchart LR
 
 ## Installation med Docker
 
-KeyMaster kører som én container med http på port 8080. https afsluttes af en reverse proxy foran, fx Caddy, nginx, Traefik eller en load balancer. Data ligger i to Docker-volumes, og hemmelighederne står i filen `.env`.
+KeyMaster kører som én container på port 8080. Data ligger i to Docker-volumes, og hemmelighederne står i filen `.env`.
 
 ### Krav
 
 - Docker Engine med Compose v2 (`docker compose version`). Image'et bygges til den arkitektur, serveren har (amd64 eller arm64).
-- Et værtsnavn (fx `keymaster.firma.dk`) og en reverse proxy med et certifikat. **https er påkrævet:** login-cookien sendes kun over https, så login virker ikke over almindelig http.
+- Et værtsnavn med https (fx `https://keymaster.firma.dk`). **https er påkrævet:** login-cookien sendes kun over https, så login virker ikke over almindelig http.
 - En authenticator-app på telefonen til totrinsbekræftelse (fx Microsoft Authenticator, Google Authenticator eller en password manager med koder).
 
 ### 1. Hent koden
@@ -78,47 +77,7 @@ Første gang tager det et par minutter at bygge image'et. Databasen oprettes og 
 
 Fejler opstarten, står årsagen i loggen. En manglende eller ugyldig krypteringsnøgle stopper KeyMaster med det samme og med navnet på indstillingen.
 
-### 4. Sæt reverse proxyen op
-
-Proxyen sender trafikken videre til KeyMaster på port 8080.
-
-**Caddy på samme maskine** (henter selv et certifikat fra Let's Encrypt):
-
-```caddyfile
-keymaster.firma.dk {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-**nginx på samme maskine:**
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name keymaster.firma.dk;
-    ssl_certificate     /etc/ssl/keymaster/fullchain.pem;
-    ssl_certificate_key /etc/ssl/keymaster/privkey.pem;
-
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-**Proxyen kører selv i en container:** forbind den til KeyMasters net, og send til `http://keymaster:8080`. Så går trafikken ikke over port 8080 på værten.
-
-```bash
-docker network connect keymaster_default <proxy-container>
-```
-
-Kommandoen skal køres igen, hvis KeyMasters net laves på ny (efter `docker compose down`). Har proxyen sin egen compose-fil, kan nettet i stedet stå der som et `external`-net med navnet `keymaster_default`.
-
-**Luk port 8080 for alle andre end proxyen.** Docker åbner udstillede porte uden om værtens egen firewall (fx ufw), så brug en firewall foran serveren eller kæden `DOCKER-USER`.
-
-### 5. Første login
+### 4. Første login
 
 1. Åbn `https://keymaster.firma.dk`, og log ind med den første administrator.
 2. Tilmeld totrinsbekræftelse: scan QR-koden med authenticator-appen, skriv koden, og gem gendannelseskoderne et sikkert sted.
@@ -227,7 +186,6 @@ Alle indstillinger står i `keymaster/appsettings.json` med tomme eller ufarlige
 | `SecretStore:PreviousEncryptionKeys` | Tidligere nøgler, mens krypteringsnøglen skiftes | Ja |
 | `Users:InitialAdmin:UserName` og `:Password` | Den første administrator. Adgangskoden kan fjernes bagefter. | `Password` |
 | `KeyMaster:BaseUrl` | KeyMasters egen adresse til links i mails | Nej |
-| `ReverseProxy:KnownNetworks` og `:KnownProxies` | Net og adresser, KeyMaster tager imod `X-Forwarded-For` og `X-Forwarded-Proto` fra | Nej |
 | `Security:EmergencyMfaReset:UserName` og `:Code` | Nødadgang (ovenfor). Tom til hverdag. | `Code` |
 | `Workers:Enabled` | `false` slår baggrundsjob fra i denne instans | Nej |
 | `ConnectionStrings:Default` | SQLite-databasen, relativt til programmappen | Nej |
