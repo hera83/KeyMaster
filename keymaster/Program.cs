@@ -110,6 +110,7 @@ using keymaster.Services.Smtp.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Mvc.Razor;
@@ -242,6 +243,12 @@ foreach (var outbound in OutboundClients.All)
 }
 
 builder.Services.AddHttpContextAccessor();
+
+// Reverse proxy (infrastructure/Security): X-Forwarded-For og X-Forwarded-Proto bruges kun fra proxyerne og nettene i
+// ReverseProxy:KnownProxies og ReverseProxy:KnownNetworks, fx i Docker, hvor proxyen afslutter https. Så tæller login-begrænsningen
+// pr. klient og ikke pr. proxy. Er intet sat, bruges forwarded headers ikke.
+var reverseProxy = ReverseProxySettings.From(builder.Configuration);
+builder.Services.Configure<ForwardedHeadersOptions>(reverseProxy.ApplyTo);
 
 // Login-begrænsning (infrastructure/Security): pr. IP-adresse med rate limiteren og pr. brugernavn med LoginThrottle.
 var loginRateLimit = LoginRateLimitSettings.From(builder.Configuration);
@@ -470,6 +477,14 @@ await using (var scope = app.Services.CreateAsyncScope())
             Role = UserRole.Administrator
         });
     }
+}
+
+// Bag en kendt reverse proxy: klientens adresse og skema fra X-Forwarded-For og X-Forwarded-Proto. Står først, så alt efter den
+// (HSTS, cookies, https-omdirigering og login-begrænsningen) ser klienten og ikke proxyen.
+if (reverseProxy.IsEnabled)
+{
+    app.UseForwardedHeaders();
+    app.Logger.LogInformation("Forwarded headers are trusted from {ReverseProxies}", reverseProxy.Describe());
 }
 
 // Sikkerhedsheaders på alle svar, også fejl- og statussider (infrastructure/Security)
